@@ -1,6 +1,7 @@
 """Pruebas de humo de la interfaz (requieren PySide6; se ejecutan sin pantalla)."""
 
 import os
+from fractions import Fraction
 
 import pytest
 
@@ -134,7 +135,7 @@ def test_guardar_y_abrir_un_problema(ventana, monkeypatch, tmp_path):
 def test_metodo_no_implementado_avisa_y_no_navega(ventana, monkeypatch):
     avisos = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a))
-    ventana.abrir_metodo("simplex")
+    ventana.abrir_metodo("dos_fases")
     assert avisos and ventana._pila.currentWidget() is ventana.inicio
 
 
@@ -187,3 +188,136 @@ def test_atajos_de_teclado_recorren_los_pasos(ventana):
     ventana.captura.resolver()
     atajos = {a.key().toString() for a in ventana.resolucion.findChildren(QShortcut)}
     assert {"Right", "Left", "Home", "End"} <= atajos
+
+
+def _escribir_lineal(ventana, objetivo, restricciones, maximizar=True):
+    """Llena la captura lineal como lo haría el usuario: objetivo y (coeficientes, rel, b)."""
+    from PySide6.QtWidgets import QComboBox
+
+    cap = ventana.captura_lineal
+    cap._sentido.setCurrentIndex(0 if maximizar else 1)
+    cap._variables.setValue(len(objetivo))
+    cap._restricciones.setValue(len(restricciones))
+    t = cap._tabla
+    n = len(objetivo)
+    for j, c in enumerate(objetivo):
+        t.item(0, j).setText(str(c))
+    for i, (coef, rel, b) in enumerate(restricciones, start=1):
+        for j, c in enumerate(coef):
+            t.item(i, j).setText(str(c))
+        t.item(i, n + 1).setText(str(b))
+        combo = t.cellWidget(i, n)
+        assert isinstance(combo, QComboBox)
+        combo.setCurrentIndex([d for _, d in [("≤", "<="), ("≥", ">="), ("=", "=")]].index(rel))
+
+
+def test_simplex_ejemplo_tabla_pivote_y_region(ventana):
+    ventana.abrir_metodo("simplex")
+    assert ventana._pila.currentWidget() is ventana.captura_lineal
+    assert "Método Simplex" in ventana.captura_lineal._titulo.text()
+    ventana.captura_lineal.cargar_ejemplo()
+    assert ventana.captura_lineal.dimensiones == (2, 3)
+    assert "Maximizar Z = 3x₁ + 5x₂" in ventana.captura_lineal._modelo.text()
+    ventana.captura_lineal.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    repro = ventana.resolucion.reproductor
+    repro.siguiente()  # elegir pivote
+    visor = ventana.resolucion._pila.currentWidget()
+    tabla = visor._tabla
+    assert tabla.horizontalHeaderItem(tabla.columnCount() - 1).text() == "θ"
+    assert tabla.item(2, 0).text() == "s₂"
+    assert tabla.item(2, tabla.columnCount() - 1).text() == "6"
+    assert tabla.item(2, 2).background().color().name().lower() == "#f5b041"  # pivote 2
+    assert not visor._region.isHidden()
+    repro.ir_al_final()
+    assert "Z = 36" in visor._resumen.text()
+    assert "x₁ = 2, x₂ = 6" in ventana.resolucion._explicacion.text()
+    visor._region.grab()  # el dibujo no debe fallar
+
+
+def test_simplex_con_datos_del_usuario_minimizacion_y_tres_variables(ventana):
+    ventana.abrir_metodo("simplex")
+    ventana.captura_lineal.limpiar()
+    _escribir_lineal(
+        ventana,
+        [-1, -1, "-1/2"],
+        [([1, 2, 1], "<=", 4), ([3, 1, 0], "<=", 6)],
+        maximizar=False,
+    )
+    ventana.captura_lineal.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    visor = ventana.resolucion._pila.currentWidget()
+    assert visor._region.isHidden()  # solo se grafica con 2 variables
+    ventana.resolucion.reproductor.ir_al_final()
+    assert "Z′ = " in ventana.resolucion._explicacion.text()
+
+
+def test_simplex_rechaza_restricciones_mayor_igual_con_mensaje(ventana):
+    ventana.abrir_metodo("simplex")
+    _escribir_lineal(ventana, [1, 1], [([1, 1], ">=", 2)])
+    ventana.captura_lineal.resolver()
+    assert ventana._pila.currentWidget() is ventana.captura_lineal
+    assert "Dos Fases" in ventana.captura_lineal._errores.text()
+
+
+def test_simplex_no_acotado_muestra_aviso(ventana):
+    ventana.abrir_metodo("simplex")
+    _escribir_lineal(ventana, [1, 1], [([1, -1], "<=", 4)])
+    ventana.captura_lineal.resolver()
+    assert "no acotada" in ventana.resolucion._aviso.text()
+    ventana.resolucion.reproductor.ir_al_final()
+    assert "Solución no acotada" in ventana.resolucion._titulo_paso.text()
+    assert not ventana.resolucion._pila.currentWidget()._region.isHidden()
+
+
+def test_captura_lineal_datos_incompletos_marcan_errores(ventana):
+    ventana.abrir_metodo("simplex")
+    ventana.captura_lineal.limpiar()
+    ventana.captura_lineal.resolver()
+    assert ventana._pila.currentWidget() is ventana.captura_lineal
+    assert "escriba un número" in ventana.captura_lineal._errores.text()
+    # el error del lado derecho se marca en su columna de la tabla (n + 1)
+    t = ventana.captura_lineal._tabla
+    assert t.item(1, 3).background().color().name().lower() == "#fbe3e0"
+
+
+def test_captura_lineal_conserva_lo_escrito_al_cambiar_dimensiones(ventana):
+    ventana.abrir_metodo("simplex")
+    ventana.captura_lineal.cargar_ejemplo()
+    ventana.captura_lineal._variables.setValue(3)
+    t = ventana.captura_lineal._tabla
+    assert t.item(0, 1).text() == "5" and t.item(0, 2).text() == ""
+    assert t.item(3, 4).text() == "18"  # el lado derecho se movió a la nueva última columna
+    ventana.captura_lineal._restricciones.setValue(2)
+    assert t.rowCount() == 3
+
+
+def test_guardar_y_abrir_un_problema_lineal(ventana, monkeypatch, tmp_path):
+    ruta = tmp_path / "lineal.ioproblema"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(ruta), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(ruta), ""))
+    ventana.abrir_metodo("simplex")
+    _escribir_lineal(ventana, ["1/2", 3], [([1, "2/3"], "<=", 5), ([0, 1], "<=", 2)], False)
+    ventana.captura_lineal.guardar()
+    ventana.captura_lineal.limpiar()
+    ventana.captura_lineal.abrir()
+    problema, errores = ventana.captura_lineal.leer()
+    assert not errores and problema.maximizar is False
+    assert problema.objetivo[0] == Fraction(1, 2)
+    assert problema.restricciones[0].coeficientes[1] == Fraction(2, 3)
+
+
+def test_abrir_un_archivo_de_transporte_en_la_captura_lineal_se_rechaza(
+    ventana, monkeypatch, tmp_path
+):
+    ruta = tmp_path / "t.ioproblema"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(ruta), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(ruta), ""))
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: avisos.append(a))
+    ventana.abrir_metodo("noroeste")
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.guardar()
+    ventana.abrir_metodo("simplex")
+    ventana.captura_lineal.abrir()
+    assert avisos

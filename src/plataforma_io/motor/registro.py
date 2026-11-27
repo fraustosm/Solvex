@@ -36,7 +36,7 @@ class InfoMetodo:
 METODOS: dict[str, InfoMetodo] = {
     m.clave: m
     for m in (
-        InfoMetodo("simplex", FAMILIA_LINEAL, Simplex),
+        InfoMetodo("simplex", FAMILIA_LINEAL, Simplex, implementado=True),
         InfoMetodo("dos_fases", FAMILIA_LINEAL, DosFases),
         InfoMetodo("noroeste", FAMILIA_TRANSPORTE, EsquinaNoroeste, implementado=True),
         InfoMetodo("vogel", FAMILIA_TRANSPORTE, Vogel, implementado=True),

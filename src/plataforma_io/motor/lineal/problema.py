@@ -49,3 +49,26 @@ class ProblemaLineal:
                 for coef, rel, lado in restricciones
             ),
         )
+
+    def a_dict(self) -> dict[str, Any]:
+        """Representación serializable (fracciones como texto) para guardar en JSON."""
+        return {
+            "maximizar": self.maximizar,
+            "objetivo": [str(x) for x in self.objetivo],
+            "restricciones": [
+                {
+                    "coeficientes": [str(x) for x in r.coeficientes],
+                    "relacion": r.relacion.value,
+                    "lado_derecho": str(r.lado_derecho),
+                }
+                for r in self.restricciones
+            ],
+        }
+
+    @classmethod
+    def desde_dict(cls, datos: dict[str, Any]) -> ProblemaLineal:
+        return cls.desde_numeros(
+            bool(datos["maximizar"]),
+            datos["objetivo"],
+            [(r["coeficientes"], r["relacion"], r["lado_derecho"]) for r in datos["restricciones"]],
+        )

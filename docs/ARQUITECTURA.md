@@ -22,6 +22,11 @@ Convención de claves de `estado` para transporte: `costos`, `oferta`, `demanda`
 (`("fila", i)` / `("columna", j)` / `None`) e `iteracion`; el visor dibuja la fila y columna de
 penalización solo si esas claves existen.
 
+Convención de claves de `estado` para programación lineal (Simplex): `nombres`, `base`, `tabla`
+(tuplas de `Fraction`; la fila 0 es la función objetivo), `razones`, `columna_pivote`,
+`fila_pivote`, `etiqueta_z`, `n_originales`, `punto`, `recorrido`, `region` (solo con 2 variables),
+`objetivo`, `valor_z` y `final`. `resaltados` trae `(fila_de_la_tabla, columna)` del pivote.
+
 ## Cómo agregar un método
 
 1. Crear la clase en `motor/<familia>/`, heredando de la clase base de la familia (o de `Metodo`).

@@ -6,7 +6,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
+from plataforma_io.motor.lineal.problema import ProblemaLineal
 from plataforma_io.motor.modelos import a_fraccion, suma
+from plataforma_io.motor.transporte.notacion import sub
 from plataforma_io.motor.transporte.problema import ProblemaTransporte
 
 
@@ -75,4 +77,48 @@ def leer_problema(
         errores.append(ErrorCelda(m, 0, "La demanda total debe ser mayor que cero."))
     if errores:
         return None, errores
+    return problema, []
+
+
+def leer_problema_lineal(
+    maximizar: bool,
+    textos: Sequence[Sequence[str]],
+    relaciones: Sequence[str],
+) -> tuple[ProblemaLineal | None, list[ErrorCelda]]:
+    """Construye un problema de programación lineal a partir de la tabla de captura.
+
+    ``textos`` tiene (m + 1) filas y (n + 1) columnas: la fila 0 son los coeficientes de la
+    función objetivo (su última columna no se usa); las filas 1…m son las restricciones, con los
+    n coeficientes y, en la última columna, el lado derecho. ``relaciones`` trae ``<=``, ``>=`` o
+    ``=`` por restricción. Los errores usan las coordenadas de la tabla (fila 0 = objetivo).
+    """
+    m, n = len(textos) - 1, len(textos[0]) - 1
+    errores: list[ErrorCelda] = []
+
+    def leer(i: int, j: int, nombre: str) -> Fraction | None:
+        try:
+            return interpretar_numero(textos[i][j])
+        except ValueError:
+            errores.append(
+                ErrorCelda(i, j, f"{nombre}: escriba un número (por ejemplo 5, 2.5 o 5/2).")
+            )
+            return None
+
+    objetivo = [
+        leer(0, j, f"Coeficiente de x{sub(j + 1)} en la función objetivo") for j in range(n)
+    ]
+    filas = [
+        [leer(i, j, f"Coeficiente de x{sub(j + 1)} en la restricción {i}") for j in range(n)]
+        for i in range(1, m + 1)
+    ]
+    lados = [leer(i, n, f"Lado derecho de la restricción {i}") for i in range(1, m + 1)]
+    if errores:
+        return None, errores
+    restricciones = [
+        ([x for x in fila if x is not None], relaciones[k], lado)
+        for k, (fila, lado) in enumerate(zip(filas, lados, strict=True))
+    ]
+    problema = ProblemaLineal.desde_numeros(
+        maximizar, [x for x in objetivo if x is not None], restricciones
+    )
     return problema, []

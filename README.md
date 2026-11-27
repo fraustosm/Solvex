@@ -17,10 +17,12 @@ análisis, diseño y planeación (arquitectura en tres capas, modelo de pasos y 
 | Esquina Noroeste (con balanceo y degeneración) | Terminado, con pruebas |
 | Captura de datos de transporte (matriz editable, validación, balance en vivo, guardar y abrir) | Terminado, con pruebas |
 | Persistencia en JSON | Terminado, con pruebas |
-| Interfaz: inicio, captura, resolución, reproductor de pasos, visor de transporte | Funcional para Esquina Noroeste y Vogel con datos propios |
+| Interfaz: inicio, captura, resolución, reproductor de pasos, visor de transporte | Funcional para Esquina Noroeste, Vogel y Simplex con datos propios |
 | Vogel (penalizaciones, desempate visible, degeneración, balanceo) | Terminado, con pruebas (ver `docs/CAMBIOS_VOGEL.md`) |
-| Simplex, Dos Fases, grafos | Esqueleto (`NotImplementedError`) |
-| Captura de programación lineal y grafos, exportación a PDF, editor de grafos | Pendiente |
+| Simplex (tabla exacta, pivote resaltado, casos especiales, precios sombra, región factible en 2 variables) | Terminado, con pruebas (ver `docs/CAMBIOS_SIMPLEX.md`) |
+| Dos Fases, grafos | Esqueleto (`NotImplementedError`) |
+| Captura de programación lineal (Simplex) | Terminado, con pruebas |
+| Captura de grafos, exportación a PDF, editor de grafos | Pendiente |
 
 ## Ejecución en VS Code
 

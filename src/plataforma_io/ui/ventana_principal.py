@@ -6,8 +6,8 @@ from PySide6.QtWidgets import QMainWindow, QMessageBox, QStackedWidget
 
 from plataforma_io import NOMBRE_APP, SUBTITULO_APP
 from plataforma_io.motor.base import ProblemaInvalido
-from plataforma_io.motor.registro import METODOS
-from plataforma_io.motor.transporte.problema import ProblemaTransporte
+from plataforma_io.motor.registro import FAMILIA_LINEAL, FAMILIA_TRANSPORTE, METODOS
+from plataforma_io.ui.pantallas.captura_lineal import PantallaCapturaLineal
 from plataforma_io.ui.pantallas.captura_transporte import PantallaCapturaTransporte
 from plataforma_io.ui.pantallas.inicio import PantallaInicio
 from plataforma_io.ui.pantallas.resolucion import PantallaResolucion
@@ -22,16 +22,20 @@ class VentanaPrincipal(QMainWindow):
 
         self.inicio = PantallaInicio()
         self.captura = PantallaCapturaTransporte()
+        self.captura_lineal = PantallaCapturaLineal()
         self.resolucion = PantallaResolucion()
         self._pila = QStackedWidget()
-        for pantalla in (self.inicio, self.captura, self.resolucion):
+        for pantalla in (self.inicio, self.captura, self.captura_lineal, self.resolucion):
             self._pila.addWidget(pantalla)
         self.setCentralWidget(self._pila)
         self._clave_actual = ""
+        self._capturas = {FAMILIA_TRANSPORTE: self.captura, FAMILIA_LINEAL: self.captura_lineal}
+        self._captura_actual = self.captura
 
         self.inicio.metodo_elegido.connect(self.abrir_metodo)
-        self.captura.regresar.connect(self.mostrar_inicio)
-        self.captura.resolver_solicitado.connect(self._resolver_transporte)
+        for captura in self._capturas.values():
+            captura.regresar.connect(self.mostrar_inicio)
+            captura.resolver_solicitado.connect(self._resolver)
         self.resolucion.regresar.connect(self.mostrar_inicio)
         self.resolucion.editar_datos.connect(self._volver_a_captura)
 
@@ -41,7 +45,7 @@ class VentanaPrincipal(QMainWindow):
 
     def _volver_a_captura(self) -> None:
         self.resolucion.reproductor.detener()
-        self._pila.setCurrentWidget(self.captura)
+        self._pila.setCurrentWidget(self._captura_actual)
 
     def abrir_metodo(self, clave: str) -> None:
         info = METODOS[clave]
@@ -53,15 +57,16 @@ class VentanaPrincipal(QMainWindow):
             )
             return
         self._clave_actual = clave
-        self.captura.configurar(clave, info.nombre)
-        self._pila.setCurrentWidget(self.captura)
+        self._captura_actual = self._capturas[info.familia]
+        self._captura_actual.configurar(clave, info.nombre)
+        self._pila.setCurrentWidget(self._captura_actual)
 
-    def _resolver_transporte(self, problema: ProblemaTransporte) -> None:
+    def _resolver(self, problema: object) -> None:
         info = METODOS[self._clave_actual]
         try:
             solucion = info.clase(problema).resolver()
         except ProblemaInvalido as exc:
-            self.captura.mostrar_error("\n".join(e.mensaje for e in exc.errores))
+            self._captura_actual.mostrar_error("\n".join(e.mensaje for e in exc.errores))
             return
         self.resolucion.cargar(f"{info.familia} · {info.nombre}", info.familia, solucion)
         self._pila.setCurrentWidget(self.resolucion)

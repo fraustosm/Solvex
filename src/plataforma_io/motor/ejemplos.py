@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from plataforma_io.motor.base import Metodo
+from plataforma_io.motor.lineal.problema import ProblemaLineal
+from plataforma_io.motor.lineal.simplex import Simplex
 from plataforma_io.motor.transporte.noroeste import EsquinaNoroeste
 from plataforma_io.motor.transporte.problema import ProblemaTransporte
 from plataforma_io.motor.transporte.vogel import Vogel
@@ -19,7 +21,17 @@ def transporte_clasico() -> ProblemaTransporte:
     )
 
 
+def lineal_clasico() -> ProblemaLineal:
+    """Problema de Wyndor Glass (Hillier): óptimo x = (2, 6), Z = 36."""
+    return ProblemaLineal.desde_numeros(
+        True,
+        [3, 5],
+        [([1, 0], "<=", 4), ([0, 2], "<=", 12), ([3, 2], "<=", 18)],
+    )
+
+
 EJEMPLOS: dict[str, Callable[[], Metodo]] = {
     "noroeste": lambda: EsquinaNoroeste(transporte_clasico()),
     "vogel": lambda: Vogel(transporte_clasico()),
+    "simplex": lambda: Simplex(lineal_clasico()),
 }
