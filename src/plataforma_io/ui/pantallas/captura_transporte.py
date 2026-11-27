@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from plataforma_io.motor.ejemplos import transporte_clasico
+from plataforma_io.motor.biblioteca import Ejemplo, ejemplos_de
 from plataforma_io.motor.modelos import formatear, suma
 from plataforma_io.motor.registro import FAMILIA_TRANSPORTE, METODOS
 from plataforma_io.motor.transporte.problema import ProblemaTransporte
@@ -33,6 +33,8 @@ from plataforma_io.servicios.persistencia import (
 )
 from plataforma_io.ui.entrada import ErrorCelda, interpretar_numero, leer_problema
 from plataforma_io.ui.estilos import COLORES
+from plataforma_io.ui.notacion_html import FAMILIA_TRANSPORTE as FAM_TRANSPORTE
+from plataforma_io.ui.widgets.ejemplos import BotonEjemplos, PanelEnunciado
 
 MAXIMO = 10  # orígenes y destinos admitidos por la interfaz
 
@@ -105,6 +107,8 @@ class PantallaCapturaTransporte(QWidget):
         self._errores.setStyleSheet(f"color: {COLORES['error']};")
         self._errores.hide()
         cuerpo.addWidget(self._balance)
+        self._enunciado = PanelEnunciado(FAM_TRANSPORTE)
+        cuerpo.addWidget(self._enunciado)
         cuerpo.addWidget(self._errores)
 
         contenedor = QVBoxLayout()
@@ -117,8 +121,8 @@ class PantallaCapturaTransporte(QWidget):
         pie.setFixedHeight(56)
         fila_pie = QHBoxLayout(pie)
         fila_pie.setContentsMargins(16, 0, 16, 0)
-        self._btn_ejemplo = QPushButton("Cargar ejemplo")
-        self._btn_ejemplo.clicked.connect(self.cargar_ejemplo)
+        self._btn_ejemplo = BotonEjemplos()
+        self._btn_ejemplo.elegido.connect(self.cargar_ejemplo_elegido)
         self._btn_limpiar = QPushButton("Limpiar")
         self._btn_limpiar.clicked.connect(self.limpiar)
         self._btn_resolver = QPushButton("Resolver paso a paso")
@@ -143,6 +147,8 @@ class PantallaCapturaTransporte(QWidget):
     def configurar(self, clave: str, nombre: str) -> None:
         self._clave = clave
         self._titulo.setText(f"{FAMILIA_TRANSPORTE} · {nombre} · Captura")
+        self._btn_ejemplo.establecer(ejemplos_de(clave))
+        self._enunciado.ocultar()
         self._ocultar_error()
 
     @property
@@ -183,9 +189,17 @@ class PantallaCapturaTransporte(QWidget):
         self.resolver_solicitado.emit(problema)
 
     def cargar_ejemplo(self) -> None:
-        self.establecer_datos(transporte_clasico())
+        """Carga el primer ejemplo (el clásico) del método."""
+        ejemplos = ejemplos_de(self._clave)
+        if ejemplos:
+            self.cargar_ejemplo_elegido(ejemplos[0])
+
+    def cargar_ejemplo_elegido(self, ejemplo: Ejemplo) -> None:
+        self.establecer_datos(ejemplo.problema)
+        self._enunciado.mostrar(ejemplo)
 
     def limpiar(self) -> None:
+        self._enunciado.ocultar()
         m, n = self.dimensiones
         self._construir_tabla(m, n, {})
         self._ocultar_error()
@@ -286,6 +300,7 @@ class PantallaCapturaTransporte(QWidget):
         self._ocultar_error()
 
     def _al_editar(self, item: QTableWidgetItem) -> None:
+        self._enunciado.ocultar()  # los datos ya no son los del ejemplo
         m, n = self._tabla.rowCount() - 1, self._tabla.columnCount() - 1
         rol = self._rol(item.row(), item.column(), m, n)
         self._tabla.blockSignals(True)

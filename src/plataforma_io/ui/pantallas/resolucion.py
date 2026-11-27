@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from plataforma_io.motor.modelos import Solucion
+from plataforma_io.ui.notacion_html import a_html
 from plataforma_io.ui.visores import Visor, crear_visor
 from plataforma_io.ui.widgets.reproductor import ReproductorPasos
 
@@ -29,6 +30,8 @@ class PantallaResolucion(QWidget):
         super().__init__(parent)
         self.setObjectName("pantalla")
         self._solucion: Solucion | None = None
+        self._familia = ""
+        self._texto_explicacion = ""
         self._visores: dict[str, Visor] = {}
 
         raiz = QVBoxLayout(self)
@@ -87,7 +90,7 @@ class PantallaResolucion(QWidget):
         self._titulo_paso = QLabel()
         self._titulo_paso.setProperty("rol", "subtitulo")
         self._explicacion = QLabel()
-        self._explicacion.setTextFormat(Qt.TextFormat.PlainText)
+        self._explicacion.setTextFormat(Qt.TextFormat.RichText)
         self._explicacion.setWordWrap(True)
         self._explicacion.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self._explicacion.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -120,12 +123,17 @@ class PantallaResolucion(QWidget):
             atajo.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             atajo.activated.connect(accion)
 
+    def texto_explicacion(self) -> str:
+        """Texto plano (sin formato) de la explicación que se está mostrando."""
+        return self._texto_explicacion
+
     @property
     def reproductor(self) -> ReproductorPasos:
         return self._reproductor
 
     def cargar(self, titulo: str, familia: str, solucion: Solucion) -> None:
         self._solucion = solucion
+        self._familia = familia
         self._titulo.setText(titulo)
         self._aviso.setText(" ".join(solucion.mensajes))
         self._aviso.setVisible(bool(solucion.mensajes))
@@ -155,7 +163,8 @@ class PantallaResolucion(QWidget):
         self._lista.setCurrentRow(indice)
         self._lista.blockSignals(False)
         self._titulo_paso.setText(f"Paso {paso.indice}: {paso.titulo}")
-        self._explicacion.setText(paso.explicacion)
+        self._texto_explicacion = paso.explicacion
+        self._explicacion.setText(a_html(paso.explicacion, self._familia))
         visor = self._pila.currentWidget()
         if isinstance(visor, Visor):
             visor.mostrar(paso)

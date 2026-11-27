@@ -16,7 +16,9 @@ from PySide6.QtWidgets import (
 
 from plataforma_io.motor.modelos import Paso, formatear
 from plataforma_io.ui.estilos import COLORES
+from plataforma_io.ui.notacion_html import FAMILIA_TRANSPORTE
 from plataforma_io.ui.visores import Visor
+from plataforma_io.ui.widgets.delegado_html import DelegadoHtml
 
 
 def _item(
@@ -52,6 +54,7 @@ class VisorTransporte(Visor):
         self._tabla = QTableWidget()
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self._tabla.setItemDelegate(DelegadoHtml(FAMILIA_TRANSPORTE, self._tabla))
         self._tabla.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self._tabla.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         disposicion = QVBoxLayout(self)

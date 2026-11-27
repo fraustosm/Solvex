@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from plataforma_io.motor.ejemplos import grafo_arbol, grafo_dijkstra, grafo_floyd, grafo_flujo
+from plataforma_io.motor.biblioteca import Ejemplo, ejemplos_de
 from plataforma_io.motor.grafos.modelo import Grafo
 from plataforma_io.motor.registro import FAMILIA_GRAFOS, METODOS
 from plataforma_io.servicios.persistencia import (
@@ -31,7 +31,9 @@ from plataforma_io.servicios.persistencia import (
 )
 from plataforma_io.ui.estilos import COLORES
 from plataforma_io.ui.grafo_editable import GrafoEditable
+from plataforma_io.ui.notacion_html import FAMILIA_GRAFOS as FAM_GRAFOS
 from plataforma_io.ui.pantallas.dialogo_matriz import DialogoMatriz
+from plataforma_io.ui.widgets.ejemplos import BotonEjemplos, PanelEnunciado
 from plataforma_io.ui.widgets.lienzo_grafo import EditorGrafo
 
 NINGUNO = "(ninguno)"
@@ -49,13 +51,6 @@ CONFIG = {
     "kruskal": (False, False, False, "", "", "no", "Peso"),
     "prim": (True, False, False, "Nodo inicial", "", "no", "Peso"),
     "flujo_maximo": (True, True, True, "Fuente", "Sumidero", "si", "Capacidad"),
-}
-EJEMPLOS_GRAFO = {
-    "dijkstra": grafo_dijkstra,
-    "floyd_warshall": grafo_floyd,
-    "kruskal": grafo_arbol,
-    "prim": grafo_arbol,
-    "flujo_maximo": grafo_flujo,
 }
 
 
@@ -148,6 +143,8 @@ class PantallaCapturaGrafo(QWidget):
         self._errores.hide()
         cuerpo.addWidget(self._estado)
         cuerpo.addWidget(self._ayuda)
+        self._enunciado = PanelEnunciado(FAM_GRAFOS)
+        cuerpo.addWidget(self._enunciado)
         cuerpo.addWidget(self._errores)
 
         contenedor = QVBoxLayout()
@@ -160,8 +157,8 @@ class PantallaCapturaGrafo(QWidget):
         pie.setFixedHeight(56)
         fila_pie = QHBoxLayout(pie)
         fila_pie.setContentsMargins(16, 0, 16, 0)
-        self._btn_ejemplo = QPushButton("Cargar ejemplo")
-        self._btn_ejemplo.clicked.connect(self.cargar_ejemplo)
+        self._btn_ejemplo = BotonEjemplos()
+        self._btn_ejemplo.elegido.connect(self.cargar_ejemplo_elegido)
         self._btn_limpiar = QPushButton("Limpiar")
         self._btn_limpiar.clicked.connect(self.limpiar)
         self._btn_resolver = QPushButton("Resolver paso a paso")
@@ -209,6 +206,8 @@ class PantallaCapturaGrafo(QWidget):
         elif direccion == "si" and not self._dirigido.isChecked():
             self._dirigido.setChecked(True)
         self._titulo.setText(f"Redes y grafos · {nombre} · Captura")
+        self._btn_ejemplo.establecer(ejemplos_de(clave))
+        self._enunciado.ocultar()
         self._actualizar_combos()
         self._ocultar_error()
 
@@ -227,7 +226,7 @@ class PantallaCapturaGrafo(QWidget):
         self._dirigido.setChecked(modelo.dirigido)
         self._editor.cargar(modelo)
         self._en_carga = False
-        self._actualizar_combos(grafo.origen, grafo.destino)
+        self._actualizar_combos(grafo.origen, grafo.destino, reiniciar=True)
         self._ocultar_error()
 
     def leer(self) -> Grafo:
@@ -245,9 +244,17 @@ class PantallaCapturaGrafo(QWidget):
         self.resolver_solicitado.emit(grafo)
 
     def cargar_ejemplo(self) -> None:
-        self.establecer_grafo(EJEMPLOS_GRAFO.get(self._clave, grafo_dijkstra)())
+        """Carga el primer ejemplo (el clásico) del método."""
+        ejemplos = ejemplos_de(self._clave)
+        if ejemplos:
+            self.cargar_ejemplo_elegido(ejemplos[0])
+
+    def cargar_ejemplo_elegido(self, ejemplo: Ejemplo) -> None:
+        self.establecer_grafo(ejemplo.problema)
+        self._enunciado.mostrar(ejemplo)
 
     def limpiar(self) -> None:
+        self._enunciado.ocultar()
         self._editor.cargar(GrafoEditable(self._dirigido.isChecked()))
         self._ocultar_error()
 
@@ -317,10 +324,20 @@ class PantallaCapturaGrafo(QWidget):
         self._editor.modelo.establecer_dirigido(dirigido)
         self._editor.refrescar()
 
-    def _actualizar_combos(self, origen: str | None = None, destino: str | None = None) -> None:
+    def _actualizar_combos(
+        self,
+        origen: str | None = None,
+        destino: str | None = None,
+        reiniciar: bool = False,
+    ) -> None:
+        """Rellena los selectores con los nodos del grafo.
+
+        Conserva la elección actual salvo que se indique otra; con ``reiniciar`` (al cargar un
+        grafo nuevo) se descarta la elección anterior: solo vale la que traiga el grafo cargado.
+        """
         nodos = list(self._editor.modelo.nodos)
         for combo, previo in ((self._origen, origen), (self._destino, destino)):
-            actual = previo if previo is not None else combo.currentData()
+            actual = previo if (previo is not None or reiniciar) else combo.currentData()
             combo.blockSignals(True)
             combo.clear()
             if not self._obligatorios:
@@ -338,6 +355,8 @@ class PantallaCapturaGrafo(QWidget):
                 self._destino.setCurrentIndex(len(nodos) - 1)
 
     def _al_modificar(self) -> None:
+        if not self._en_carga:
+            self._enunciado.ocultar()  # el grafo ya no es el del ejemplo
         m = self._editor.modelo
         self._estado.setText(
             f"{len(m.nodos)} nodos · {len(m.aristas)} aristas · "

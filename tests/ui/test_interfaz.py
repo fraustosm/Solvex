@@ -54,7 +54,7 @@ def test_resolver_el_ejemplo_y_recorrer_los_pasos(ventana):
     assert repro.indice == 1
     repro.ir_al_final()
     assert "Resumen" in ventana.resolucion._titulo_paso.text()
-    assert "500" in ventana.resolucion._explicacion.text()
+    assert "500" in ventana.resolucion.texto_explicacion()
     ventana.mostrar_inicio()
     assert ventana._pila.currentWidget() is ventana.inicio
 
@@ -84,7 +84,7 @@ def test_resolver_con_datos_escritos_por_el_usuario(ventana):
     ventana.captura.resolver()
     assert ventana._pila.currentWidget() is ventana.resolucion
     ventana.resolucion.reproductor.ir_al_final()
-    assert "90" in ventana.resolucion._explicacion.text()
+    assert "90" in ventana.resolucion.texto_explicacion()
     # el problema es degenerado: se muestra el aviso
     assert not ventana.resolucion._aviso.isHidden()
     assert "degenerada" in ventana.resolucion._aviso.text()
@@ -156,7 +156,7 @@ def test_vogel_resolver_ejemplo_y_ver_penalizaciones(ventana):
     repro = ventana.resolucion.reproductor
     repro.siguiente()  # iteración 1
     assert "Iteración 1" in ventana.resolucion._titulo_paso.text()
-    assert "p(O3) = 14 − 0 = 14" in ventana.resolucion._explicacion.text()
+    assert "p(O3) = 14 − 0 = 14" in ventana.resolucion.texto_explicacion()
     tabla = ventana.resolucion._pila.currentWidget()._tabla
     assert tabla.columnCount() == 4 + 2 and tabla.rowCount() == 3 + 2
     assert tabla.horizontalHeaderItem(5).text() == "Penalización"
@@ -164,7 +164,7 @@ def test_vogel_resolver_ejemplo_y_ver_penalizaciones(ventana):
     assert tabla.item(4, 0).text() == "10"  # penalización de D1
     repro.ir_al_final()
     assert "Resumen" in ventana.resolucion._titulo_paso.text()
-    assert "425" in ventana.resolucion._explicacion.text()
+    assert "425" in ventana.resolucion.texto_explicacion()
 
 
 def test_noroeste_sigue_sin_columna_de_penalizacion(ventana):
@@ -225,7 +225,7 @@ def test_simplex_ejemplo_tabla_pivote_y_region(ventana):
     assert "Método Simplex" in ventana.captura_lineal._titulo.text()
     ventana.captura_lineal.cargar_ejemplo()
     assert ventana.captura_lineal.dimensiones == (2, 3)
-    assert "Maximizar Z = 3x₁ + 5x₂" in ventana.captura_lineal._modelo.text()
+    assert "Maximizar Z = 3x₁ + 5x₂" in ventana.captura_lineal.texto_modelo()
     ventana.captura_lineal.resolver()
     assert ventana._pila.currentWidget() is ventana.resolucion
     repro = ventana.resolucion.reproductor
@@ -238,8 +238,8 @@ def test_simplex_ejemplo_tabla_pivote_y_region(ventana):
     assert tabla.item(2, 2).background().color().name().lower() == "#f5b041"  # pivote 2
     assert not visor._region.isHidden()
     repro.ir_al_final()
-    assert "Z = 36" in visor._resumen.text()
-    assert "x₁ = 2, x₂ = 6" in ventana.resolucion._explicacion.text()
+    assert "Z = 36" in visor.texto_resumen()
+    assert "x₁ = 2, x₂ = 6" in ventana.resolucion.texto_explicacion()
     visor._region.grab()  # el dibujo no debe fallar
 
 
@@ -257,7 +257,7 @@ def test_simplex_con_datos_del_usuario_minimizacion_y_tres_variables(ventana):
     visor = ventana.resolucion._pila.currentWidget()
     assert visor._region.isHidden()  # solo se grafica con 2 variables
     ventana.resolucion.reproductor.ir_al_final()
-    assert "Z′ = " in ventana.resolucion._explicacion.text()
+    assert "Z′ = " in ventana.resolucion.texto_explicacion()
 
 
 def test_simplex_rechaza_restricciones_mayor_igual_con_mensaje(ventana):
@@ -342,16 +342,16 @@ def test_dos_fases_resolver_ejemplo_con_fases_y_artificiales(ventana):
     repro = ventana.resolucion.reproductor
     repro.ir_a(2)  # Fase I: elegir pivote
     visor = ventana.resolucion._pila.currentWidget()
-    assert visor._resumen.text().startswith("Fase I · Solución actual")
-    assert "W = 12" in visor._resumen.text() or "W = " in visor._resumen.text()
+    assert visor.texto_resumen().startswith("Fase I · Solución actual")
+    assert "W = 12" in visor.texto_resumen() or "W = " in visor.texto_resumen()
     encabezados = [
         visor._tabla.horizontalHeaderItem(c).text() for c in range(visor._tabla.columnCount())
     ]
     assert "a₂" in encabezados and "a₃" in encabezados
     repro.ir_al_final()
-    assert visor._resumen.text().startswith("Fase II · ")
-    assert "Z = 21/4" in visor._resumen.text()
-    assert "x₁ = 15/2, x₂ = 9/2" in ventana.resolucion._explicacion.text()
+    assert visor.texto_resumen().startswith("Fase II · ")
+    assert "Z = 21/4" in visor.texto_resumen()
+    assert "x₁ = 15/2, x₂ = 9/2" in ventana.resolucion.texto_explicacion()
     visor._region.grab()
 
 
@@ -400,7 +400,7 @@ def test_dijkstra_ejemplo_nodos_etiquetas_y_ruta(ventana):
     assert tabla.item(3, 1).text() == "∞" and tabla.item(1, 2).text() == "A"
     repro.ir_al_final()
     assert "Ruta más corta" in ventana.resolucion._titulo_paso.text()
-    assert "A → C → F → E" in ventana.resolucion._explicacion.text()
+    assert "A → C → F → E" in ventana.resolucion.texto_explicacion()
     assert visor._lienzo._estado_arista[("C", "F")] == "camino"
     visor._lienzo.grab()
 
@@ -418,7 +418,7 @@ def test_floyd_ejemplo_matriz_y_ruta(ventana):
     assert tabla.item(1, 2).text() == "2"  # d(B,C) mejora de 3 a 2
     assert tabla.item(1, 2).background().color().name().lower() == "#f5b041"
     ventana.resolucion.reproductor.ir_al_final()
-    assert "B → A → C → D" in ventana.resolucion._explicacion.text()
+    assert "B → A → C → D" in ventana.resolucion.texto_explicacion()
     assert tabla.item(1, 3).text() == "4"
 
 
@@ -610,7 +610,7 @@ def test_kruskal_ejemplo_tabla_de_aristas_componentes_y_peso(ventana):
     assert visor._lienzo._estado_arista[("A", "D")] == "camino"
     assert visor._lienzo._estado_nodo["A"].startswith("comp")
     repro.ir_al_final()
-    assert "Peso total = 5 + 5 + 6 + 7 + 7 + 9 = 39" in ventana.resolucion._explicacion.text()
+    assert "Peso total = 5 + 5 + 6 + 7 + 7 + 9 = 39" in ventana.resolucion.texto_explicacion()
     estados = [tabla.item(i, 3).text() for i in range(tabla.rowCount())]
     assert estados.count("aceptada") == 6 and "descartada" in estados
     visor._lienzo.grab()
@@ -632,8 +632,8 @@ def test_prim_nodo_inicial_candidatas_y_arbol(ventana):
     assert visor._lienzo._estado_nodo["C"] == "permanente"
     assert visor._lienzo._estado_nodo["E"] == "actual"
     ventana.resolucion.reproductor.ir_al_final()
-    assert "Peso total = " in ventana.resolucion._explicacion.text()
-    assert "= 39" in ventana.resolucion._explicacion.text()
+    assert "Peso total = " in ventana.resolucion.texto_explicacion()
+    assert "= 39" in ventana.resolucion.texto_explicacion()
 
 
 def test_arbol_con_grafo_dirigido_se_convierte_a_no_dirigido(ventana):
@@ -685,7 +685,7 @@ def test_flujo_maximo_red_con_flujo_residual_y_corte(ventana):
     assert "máximo" in panel._resumen.text() and "capacidad del corte = 23" in panel._resumen.text()
     assert panel.red._estado_nodo["S"] == "comp1" and panel.red._estado_nodo["T"] == "comp2"
     assert "corte" in set(panel.red._estado_indice.values())
-    assert "12 + 7 + 4 = 23" in ventana.resolucion._explicacion.text()
+    assert "12 + 7 + 4 = 23" in ventana.resolucion.texto_explicacion()
     panel.red.grab()
     panel.residual.grab()
 
@@ -733,3 +733,97 @@ def test_abrir_un_grafo_se_ajusta_a_la_direccion_que_exige_el_metodo(ventana):
     ventana.abrir_metodo("dijkstra")  # dirección libre: se respeta la del grafo
     cap.establecer_grafo(grafo_floyd())
     assert cap.editor.modelo.dirigido
+
+
+# ---------------------------------------------------------------------------- ejemplos y notación
+@pytest.mark.parametrize(
+    ("clave", "pantalla"),
+    [
+        ("noroeste", "captura"),
+        ("vogel", "captura"),
+        ("simplex", "captura_lineal"),
+        ("dos_fases", "captura_lineal"),
+        ("dijkstra", "captura_grafo"),
+        ("floyd_warshall", "captura_grafo"),
+        ("kruskal", "captura_grafo"),
+        ("prim", "captura_grafo"),
+        ("flujo_maximo", "captura_grafo"),
+    ],
+)
+def test_menu_de_ejemplos_carga_y_resuelve_cada_ejemplo(ventana, clave, pantalla):
+    from plataforma_io.motor.biblioteca import ejemplos_de
+
+    ventana.abrir_metodo(clave)
+    cap = getattr(ventana, pantalla)
+    esperados = ejemplos_de(clave)
+    assert cap._btn_ejemplo.acciones == [e.nombre for e in esperados]
+    for i, ejemplo in enumerate(esperados):
+        cap._btn_ejemplo.elegir(i)
+        assert not cap._enunciado.isHidden()
+        assert ejemplo.nombre in cap._enunciado.texto_plano
+        assert ejemplo.esperado in cap._enunciado.texto_plano
+        cap.resolver()
+        assert ventana._pila.currentWidget() is ventana.resolucion, ejemplo.nombre
+        solucion = ventana.resolucion._solucion
+        assert solucion.tipo == ejemplo.tipo and solucion.objetivo == ejemplo.objetivo
+        ventana.resolucion.reproductor.ir_al_final()
+        ventana.abrir_metodo(clave)
+
+
+def test_el_enunciado_del_ejemplo_se_oculta_al_editar_o_limpiar(ventana):
+    ventana.abrir_metodo("vogel")
+    cap = ventana.captura
+    cap._btn_ejemplo.elegir(1)
+    assert "Taha" in cap._enunciado.texto_plano
+    cap._tabla.item(0, 0).setText("99")  # el usuario cambia un dato: ya no es el ejemplo
+    assert cap._enunciado.isHidden()
+    cap._btn_ejemplo.elegir(0)
+    assert not cap._enunciado.isHidden()
+    cap.limpiar()
+    assert cap._enunciado.isHidden()
+    ventana.abrir_metodo("dijkstra")
+    g = ventana.captura_grafo
+    g._btn_ejemplo.elegir(1)
+    assert not g._enunciado.isHidden()
+    g.editor.agregar_nodo_en(20, 20)  # editar el grafo oculta el enunciado
+    assert g._enunciado.isHidden()
+
+
+def test_la_explicacion_se_muestra_con_notacion_tipografica(ventana):
+    ventana.abrir_metodo("simplex")
+    ventana.captura_lineal.cargar_ejemplo()
+    ventana.captura_lineal.resolver()
+    ventana.resolucion.reproductor.ir_a(1)
+    visible = ventana.resolucion._explicacion.text()
+    assert "<i>x</i><sub>2</sub>" in visible  # variables en cursiva con subíndice real
+    assert "<br>" in visible and "x₂" not in visible
+    assert "x₂" in ventana.resolucion.texto_explicacion()  # el texto plano se conserva
+    ventana.resolucion.reproductor.ir_al_final()
+    assert "<sup>3</sup>&#8260;<sub>2</sub>" in ventana.resolucion._explicacion.text()  # 3/2
+    ventana.abrir_metodo("dijkstra")
+    ventana.captura_grafo.cargar_ejemplo()
+    ventana.captura_grafo.resolver()
+    ventana.resolucion.reproductor.ir_a(1)
+    assert "<i>d</i>(" in ventana.resolucion._explicacion.text()
+
+
+def test_las_tablas_de_numeros_dibujan_fracciones_con_el_delegado(ventana):
+    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtWidgets import QStyleOptionViewItem
+
+    ventana.abrir_metodo("simplex")
+    ventana.captura_lineal.cargar_ejemplo()
+    ventana.captura_lineal.resolver()
+    ventana.resolucion.reproductor.ir_al_final()
+    tabla = ventana.resolucion._pila.currentWidget()._tabla
+    delegado = tabla.itemDelegate()
+    imagen = QImage(120, 40, QImage.Format.Format_RGB32)
+    imagen.fill(0xFFFFFF)
+    opcion = QStyleOptionViewItem()
+    opcion.rect = imagen.rect()
+    opcion.font = tabla.font()
+    pintor = QPainter(imagen)
+    delegado.paint(pintor, opcion, tabla.model().index(0, 5))  # celda «3/2»
+    pintor.end()
+    assert any(imagen.pixel(x, y) != 0xFFFFFFFF for x in range(120) for y in range(40))
+    assert delegado.sizeHint(opcion, tabla.model().index(0, 5)).width() > 0

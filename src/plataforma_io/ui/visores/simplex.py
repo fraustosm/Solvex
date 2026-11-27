@@ -20,7 +20,9 @@ from PySide6.QtWidgets import (
 from plataforma_io.motor.lineal.notacion import numero
 from plataforma_io.motor.modelos import Paso
 from plataforma_io.ui.estilos import COLORES
+from plataforma_io.ui.notacion_html import FAMILIA_LINEAL, a_html
 from plataforma_io.ui.visores import Visor
+from plataforma_io.ui.widgets.delegado_html import DelegadoHtml
 from plataforma_io.ui.widgets.region import WidgetRegion
 
 
@@ -46,6 +48,7 @@ class VisorSimplex(Visor):
 
     def __init__(self) -> None:
         super().__init__()
+        self._texto_resumen = ""
         self._tabla = QTableWidget()
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
@@ -53,7 +56,9 @@ class VisorSimplex(Visor):
         cabecera.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         cabecera.setMinimumSectionSize(58)  # con muchas variables la tabla se desplaza
         self._tabla.verticalHeader().setVisible(False)
+        self._tabla.setItemDelegate(DelegadoHtml(FAMILIA_LINEAL, self._tabla))
         self._resumen = QLabel()
+        self._resumen.setTextFormat(Qt.TextFormat.RichText)
         self._resumen.setWordWrap(True)
         self._resumen.setProperty("rol", "subtitulo")
         izquierda = QWidget()
@@ -71,6 +76,10 @@ class VisorSimplex(Visor):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(divisor)
+
+    def texto_resumen(self) -> str:
+        """Texto plano del resumen «Solución actual…»."""
+        return self._texto_resumen
 
     def mostrar(self, paso: Paso) -> None:
         e = paso.estado
@@ -141,9 +150,10 @@ class VisorSimplex(Visor):
         punto = ", ".join(f"{nombres[j]} = {numero(v)}" for j, v in enumerate(e["punto"][:n]))
         fase = {1: "Fase I · ", 2: "Fase II · "}.get(e.get("fase"), "")
         objetivo = e.get("nombre_obj", "Z")
-        self._resumen.setText(
+        self._texto_resumen = (
             f"{fase}Solución actual: {punto} · {objetivo} = {numero(e['valor_z'])}"
         )
+        self._resumen.setText(a_html(self._texto_resumen, FAMILIA_LINEAL))
 
         region = e["region"]
         self._region.setVisible(region is not None)

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from plataforma_io.motor.ejemplos import lineal_clasico, lineal_dos_fases
+from plataforma_io.motor.biblioteca import Ejemplo, ejemplos_de
 from plataforma_io.motor.lineal.notacion import nombre_x, polinomio
 from plataforma_io.motor.lineal.problema import ProblemaLineal
 from plataforma_io.motor.modelos import formatear
@@ -35,6 +35,9 @@ from plataforma_io.servicios.persistencia import (
 )
 from plataforma_io.ui.entrada import ErrorCelda, interpretar_numero, leer_problema_lineal
 from plataforma_io.ui.estilos import COLORES
+from plataforma_io.ui.notacion_html import FAMILIA_LINEAL as FAM_LINEAL
+from plataforma_io.ui.notacion_html import a_html
+from plataforma_io.ui.widgets.ejemplos import BotonEjemplos, PanelEnunciado
 
 MAX_VARIABLES = 10  # límites del documento de diseño (sección 5.3)
 MAX_RESTRICCIONES = 10
@@ -113,6 +116,8 @@ class PantallaCapturaLineal(QWidget):
         cuerpo.addWidget(self._tabla, 1)
 
         self._modelo = QLabel()
+        self._modelo.setTextFormat(Qt.TextFormat.RichText)
+        self._texto_modelo = ""
         self._modelo.setProperty("rol", "subtitulo")
         self._nota = QLabel(NOTA_SIMPLEX)
         self._nota.setProperty("rol", "secundario")
@@ -122,6 +127,8 @@ class PantallaCapturaLineal(QWidget):
         self._errores.setStyleSheet(f"color: {COLORES['error']};")
         self._errores.hide()
         cuerpo.addWidget(self._modelo)
+        self._enunciado = PanelEnunciado(FAM_LINEAL)
+        cuerpo.addWidget(self._enunciado)
         cuerpo.addWidget(self._nota)
         cuerpo.addWidget(self._errores)
 
@@ -135,8 +142,8 @@ class PantallaCapturaLineal(QWidget):
         pie.setFixedHeight(56)
         fila_pie = QHBoxLayout(pie)
         fila_pie.setContentsMargins(16, 0, 16, 0)
-        self._btn_ejemplo = QPushButton("Cargar ejemplo")
-        self._btn_ejemplo.clicked.connect(self.cargar_ejemplo)
+        self._btn_ejemplo = BotonEjemplos()
+        self._btn_ejemplo.elegido.connect(self.cargar_ejemplo_elegido)
         self._btn_limpiar = QPushButton("Limpiar")
         self._btn_limpiar.clicked.connect(self.limpiar)
         self._btn_resolver = QPushButton("Resolver paso a paso")
@@ -162,6 +169,8 @@ class PantallaCapturaLineal(QWidget):
     def configurar(self, clave: str, nombre: str) -> None:
         self._clave = clave
         self._titulo.setText(f"{FAMILIA_LINEAL} · {nombre} · Captura")
+        self._btn_ejemplo.establecer(ejemplos_de(clave))
+        self._enunciado.ocultar()
         self._nota.setText(
             "Dos Fases admite restricciones ≤, ≥ y = (la Fase I busca una solución factible)."
             if clave == "dos_fases"
@@ -223,11 +232,17 @@ class PantallaCapturaLineal(QWidget):
         self.resolver_solicitado.emit(problema)
 
     def cargar_ejemplo(self) -> None:
-        self.establecer_datos(
-            lineal_dos_fases() if self._clave == "dos_fases" else lineal_clasico()
-        )
+        """Carga el primer ejemplo (el clásico) del método."""
+        ejemplos = ejemplos_de(self._clave)
+        if ejemplos:
+            self.cargar_ejemplo_elegido(ejemplos[0])
+
+    def cargar_ejemplo_elegido(self, ejemplo: Ejemplo) -> None:
+        self.establecer_datos(ejemplo.problema)
+        self._enunciado.mostrar(ejemplo)
 
     def limpiar(self) -> None:
+        self._enunciado.ocultar()
         n, m = self.dimensiones
         self._construir_tabla(n, m, {}, [])
         self._ocultar_error()
@@ -353,6 +368,7 @@ class PantallaCapturaLineal(QWidget):
         self._ocultar_error()
 
     def _al_editar(self, item: QTableWidgetItem) -> None:
+        self._enunciado.ocultar()  # los datos ya no son los del ejemplo
         n = self._tabla.columnCount() - 2
         self._tabla.blockSignals(True)
         item.setBackground(QBrush(QColor("white")))
@@ -368,11 +384,19 @@ class PantallaCapturaLineal(QWidget):
         try:
             coef = [interpretar_numero(self._tabla.item(0, j).text()) for j in range(n)]
         except (ValueError, AttributeError):
-            self._modelo.setText(
+            self._establecer_modelo(
                 f"{sentido} Z = …  (complete los coeficientes de la fila Objetivo)"
             )
             return
-        self._modelo.setText(f"{sentido} Z = {polinomio(coef, [nombre_x(j) for j in range(n)])}")
+        self._establecer_modelo(f"{sentido} Z = {polinomio(coef, [nombre_x(j) for j in range(n)])}")
+
+    def _establecer_modelo(self, texto: str) -> None:
+        self._texto_modelo = texto
+        self._modelo.setText(a_html(texto, FAM_LINEAL))
+
+    def texto_modelo(self) -> str:
+        """Texto plano del modelo que se muestra bajo la tabla."""
+        return self._texto_modelo
 
     def _marcar_errores(self, errores: list[ErrorCelda]) -> None:
         t = self._tabla
