@@ -18,9 +18,14 @@ from plataforma_io.motor.transporte.base import (
     MetodoTransporte,
     estado_transporte,
 )
+from plataforma_io.motor.transporte.notacion import (
+    MODELO_TRANSPORTE,
+    nombre_destino,
+    nombre_origen,
+    nota_ficticio,
+    var,
+)
 from plataforma_io.motor.transporte.problema import ProblemaTransporte
-
-_SUBINDICES = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
 
 CRITERIOS_DESEMPATE = (
     "Criterios de desempate (se aplican en este orden): "
@@ -32,23 +37,10 @@ CRITERIOS_DESEMPATE = (
 )
 
 
-def _sub(n: int) -> str:
-    return str(n).translate(_SUBINDICES)
-
-
 def _quedan(grupo: list[_Linea]) -> str:
     if len(grupo) == 1:
         return f"se elige {grupo[0].nombre}"
     return "quedan " + ", ".join(x.nombre for x in grupo)
-
-
-def _var(letra: str, i: int, j: int | None = None) -> str:
-    """Notación matemática con subíndices: ``x₂₃``; con índices de dos cifras, ``x(10,2)``."""
-    if j is None:
-        return f"{letra}{_sub(i)}"
-    if i < 10 and j < 10:
-        return f"{letra}{_sub(i)}{_sub(j)}"
-    return f"{letra}({i},{j})"
 
 
 @dataclass(frozen=True)
@@ -212,12 +204,12 @@ class Vogel(MetodoTransporte):
                 f"Queda una sola línea vigente: la {resto}. Ya no hay con qué comparar "
                 "penalizaciones (cada celda restante es la única opción de su línea), así que el "
                 "remanente se asigna directamente.\n"
-                f"Asignación: {_var('x', i + 1, j + 1)} = min({_var('a', i + 1)}′, "
-                f"{_var('b', j + 1)}′) = min({formatear(a_antes)}, {formatear(b_antes)}) = "
+                f"Asignación: {var('x', i + 1, j + 1)} = min({var('a', i + 1)}′, "
+                f"{var('b', j + 1)}′) = min({formatear(a_antes)}, {formatear(b_antes)}) = "
                 f"{formatear(cantidad)}.\n"
-                f"Actualización: {_var('a', i + 1)}′ = {formatear(a_antes)} − "
+                f"Actualización: {var('a', i + 1)}′ = {formatear(a_antes)} − "
                 f"{formatear(cantidad)} = {formatear(oferta[i])}; "
-                f"{_var('b', j + 1)}′ = {formatear(b_antes)} − {formatear(cantidad)} = "
+                f"{var('b', j + 1)}′ = {formatear(b_antes)} − {formatear(cantidad)} = "
                 f"{formatear(demanda[j])}."
             )
             if cantidad == 0:
@@ -327,26 +319,16 @@ class Vogel(MetodoTransporte):
         return grupo[0], notas
 
     # ------------------------------------------------------------------ textos
-    @staticmethod
-    def _o(prob: ProblemaTransporte, i: int) -> str:
-        return f"O{i + 1}" + ("*" if prob.ficticio_origen and i == len(prob.oferta) - 1 else "")
-
-    @staticmethod
-    def _d(prob: ProblemaTransporte, j: int) -> str:
-        return f"D{j + 1}" + ("*" if prob.ficticio_destino and j == len(prob.demanda) - 1 else "")
+    _o = staticmethod(nombre_origen)
+    _d = staticmethod(nombre_destino)
 
     def _paso_inicial(self, original: ProblemaTransporte, prob: ProblemaTransporte) -> Paso:
         base = self.paso_datos(1, original, prob)
         m, n = len(prob.oferta), len(prob.demanda)
-        ficticio = (
-            " Los orígenes o destinos ficticios se marcan con *."
-            if (prob.ficticio_origen or prob.ficticio_destino)
-            else ""
-        )
+        ficticio = nota_ficticio(prob)
         explicacion = (
             f"{base.explicacion}{ficticio}\n"
-            "Modelo: minimizar Z = Σᵢ Σⱼ cᵢⱼ·xᵢⱼ  sujeto a  Σⱼ xᵢⱼ = aᵢ (i = 1…m),  "
-            "Σᵢ xᵢⱼ = bⱼ (j = 1…n),  xᵢⱼ ≥ 0.\n"
+            f"{MODELO_TRANSPORTE}\n"
             "Vogel construye una solución básica factible inicial: en cada iteración calcula, para "
             "cada fila y columna vigente, la penalización p = (segundo costo menor) − "
             "(costo menor); "
@@ -398,7 +380,7 @@ class Vogel(MetodoTransporte):
         )
         partes.extend(f"   {nota}" for nota in notas)
         celda_texto = (
-            f"3) Celda de menor costo en {elegida.nombre}: {_var('c', i + 1, j + 1)} = "
+            f"3) Celda de menor costo en {elegida.nombre}: {var('c', i + 1, j + 1)} = "
             f"{formatear(elegida.menor)}, es decir ({self._o(prob, i)}, {self._d(prob, j)})."
         )
         if len(elegida.celdas_empatadas) > 1:
@@ -411,13 +393,13 @@ class Vogel(MetodoTransporte):
             )
         partes.append(celda_texto)
         partes.append(
-            f"4) Asignación: {_var('x', i + 1, j + 1)} = min({_var('a', i + 1)}′, "
-            f"{_var('b', j + 1)}′) = min({formatear(a_antes)}, {formatear(b_antes)}) = "
+            f"4) Asignación: {var('x', i + 1, j + 1)} = min({var('a', i + 1)}′, "
+            f"{var('b', j + 1)}′) = min({formatear(a_antes)}, {formatear(b_antes)}) = "
             f"{formatear(cantidad)}."
         )
         partes.append(
-            f"5) Actualización: {_var('a', i + 1)}′ = {formatear(a_antes)} − {formatear(cantidad)} "
-            f"= {formatear(restantes[0])};  {_var('b', j + 1)}′ = {formatear(b_antes)} − "
+            f"5) Actualización: {var('a', i + 1)}′ = {formatear(a_antes)} − {formatear(cantidad)} "
+            f"= {formatear(restantes[0])};  {var('b', j + 1)}′ = {formatear(b_antes)} − "
             f"{formatear(cantidad)} = {formatear(restantes[1])}. {cierre}"
         )
         return "\n".join(partes)
@@ -439,7 +421,7 @@ class Vogel(MetodoTransporte):
             f"{formatear(cant)}×{formatear(prob.costos[a][b])}" for (a, b), cant in ordenadas
         )
         detalle = "\n".join(
-            f"   {_var('x', a + 1, b + 1)} = {formatear(cant)},  {_var('c', a + 1, b + 1)} = "
+            f"   {var('x', a + 1, b + 1)} = {formatear(cant)},  {var('c', a + 1, b + 1)} = "
             f"{formatear(prob.costos[a][b])}"
             for (a, b), cant in ordenadas
         )

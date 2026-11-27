@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -107,6 +108,17 @@ class PantallaResolucion(QWidget):
         self._reproductor = ReproductorPasos()
         self._reproductor.paso_cambiado.connect(self._mostrar_paso)
         raiz.addWidget(self._reproductor)
+
+        # Atajos: ← y → recorren los pasos; Inicio y Fin saltan al primero y al último.
+        for tecla, accion in (
+            ("Right", self._reproductor.siguiente),
+            ("Left", self._reproductor.anterior),
+            ("Home", self._reproductor.ir_al_inicio),
+            ("End", self._reproductor.ir_al_final),
+        ):
+            atajo = QShortcut(QKeySequence(tecla), self)
+            atajo.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            atajo.activated.connect(accion)
 
     @property
     def reproductor(self) -> ReproductorPasos:

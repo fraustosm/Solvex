@@ -164,3 +164,26 @@ def test_noroeste_sigue_sin_columna_de_penalizacion(ventana):
     ventana.captura.resolver()
     tabla = ventana.resolucion._pila.currentWidget()._tabla
     assert tabla.columnCount() == 4 + 1 and tabla.rowCount() == 3 + 1
+
+
+def test_abrir_un_problema_mas_grande_que_el_maximo_no_rompe_la_tabla(ventana):
+    from plataforma_io.motor.transporte.problema import ProblemaTransporte
+
+    ventana.abrir_metodo("noroeste")
+    grande = ProblemaTransporte.desde_numeros([1] * 11, [11], [[1]] * 11)
+    with pytest.raises(ValueError, match="hasta 10"):
+        ventana.captura.establecer_datos(grande)
+    assert ventana.captura.dimensiones == (
+        ventana.captura._tabla.rowCount() - 1,
+        ventana.captura._tabla.columnCount() - 1,
+    )
+
+
+def test_atajos_de_teclado_recorren_los_pasos(ventana):
+    from PySide6.QtGui import QShortcut
+
+    ventana.abrir_metodo("noroeste")
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.resolver()
+    atajos = {a.key().toString() for a in ventana.resolucion.findChildren(QShortcut)}
+    assert {"Right", "Left", "Home", "End"} <= atajos

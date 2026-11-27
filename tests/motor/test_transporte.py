@@ -122,3 +122,50 @@ def test_noroeste_con_sobra_de_demanda_agrega_origen_ficticio():
     assert sol.objetivo == 6 * 1 + 4 * 2 + 4 * 0
     assert "origen ficticio" in sol.pasos[0].explicacion
     assert len(metodo.pasos()) == len(sol.pasos)
+
+
+def test_noroeste_celdas_forman_un_arbol_en_problemas_aleatorios():
+    import random
+
+    rng = random.Random(5)
+    for _ in range(1000):
+        m, n = rng.randint(1, 6), rng.randint(1, 6)
+        p = ProblemaTransporte.desde_numeros(
+            [rng.randint(0, 12) for _ in range(m)] + [1],
+            [rng.randint(0, 12) for _ in range(n)] + [1],
+            [[rng.randint(0, 9) for _ in range(n + 1)] for _ in range(m + 1)],
+        )
+        b = p.balancear()
+        mm, nn = len(b.oferta), len(b.demanda)
+        sol = EsquinaNoroeste(p).resolver()
+        celdas = list(sol.valores["asignaciones"])
+        assert len(celdas) == mm + nn - 1
+        padre = list(range(mm + nn))
+
+        def raiz(x, padre=padre):
+            while padre[x] != x:
+                x = padre[x]
+            return x
+
+        for i, j in celdas:
+            a, c = raiz(i), raiz(mm + j)
+            assert a != c, "ciclo en las celdas básicas"
+            padre[a] = c
+
+
+def test_noroeste_ultima_oferta_agotada_con_demandas_restantes_nulas():
+    # Las columnas D2 y D3 tienen demanda 0: tras agotar O1 y D1 se asignan ceros a la derecha.
+    p = ProblemaTransporte.desde_numeros([5], [5, 0, 0], [[1, 2, 3]])
+    sol = EsquinaNoroeste(p).resolver()
+    assert sol.valores["asignaciones"] == {(0, 0): 5, (0, 1): 0, (0, 2): 0}
+    assert sol.objetivo == 5
+    assert "última demanda" not in sol.pasos[1].explicacion
+    assert "columnas restantes" in sol.pasos[1].explicacion
+
+
+def test_noroeste_explicacion_con_notacion_y_ficticios_marcados():
+    p = ProblemaTransporte.desde_numeros([20, 30], [10, 10, 10], [[1, 2, 3], [4, 5, 6]])
+    pasos = EsquinaNoroeste(p).resolver().pasos
+    assert "x₁₁ = min(a₁′, b₁′) = min(20, 10) = 10" in pasos[1].explicacion
+    assert "D4*" in pasos[-2].titulo
+    assert "Z = Σ cᵢⱼ·xᵢⱼ" in pasos[-1].explicacion

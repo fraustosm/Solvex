@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QBrush, QColor
+from PySide6.QtGui import QBrush, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -124,6 +124,11 @@ class PantallaCapturaTransporte(QWidget):
         self._btn_resolver = QPushButton("Resolver paso a paso")
         self._btn_resolver.setProperty("primario", True)
         self._btn_resolver.clicked.connect(self.resolver)
+        self._btn_resolver.setToolTip("Resolver (Ctrl+Enter)")
+        for tecla in ("Ctrl+Return", "Ctrl+Enter"):
+            atajo = QShortcut(QKeySequence(tecla), self)
+            atajo.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            atajo.activated.connect(self.resolver)
         fila_pie.addWidget(self._btn_ejemplo)
         fila_pie.addWidget(self._btn_limpiar)
         fila_pie.addStretch(1)
@@ -147,6 +152,11 @@ class PantallaCapturaTransporte(QWidget):
     def establecer_datos(self, problema: ProblemaTransporte) -> None:
         """Carga un problema en la tabla (ajusta orígenes y destinos)."""
         m, n = len(problema.oferta), len(problema.demanda)
+        if m > MAXIMO or n > MAXIMO:
+            raise ValueError(
+                f"El problema tiene {m} orígenes y {n} destinos; la interfaz admite hasta "
+                f"{MAXIMO} de cada uno."
+            )
         valores: dict[tuple[int, int], str] = {}
         for i in range(m):
             for j in range(n):
@@ -212,10 +222,9 @@ class PantallaCapturaTransporte(QWidget):
             if clave not in METODOS or METODOS[clave].familia != FAMILIA_TRANSPORTE:
                 raise ArchivoInvalido("El archivo no corresponde a un problema de transporte.")
             problema = ProblemaTransporte.desde_dict(datos)
+            self.establecer_datos(problema)
         except (ArchivoInvalido, KeyError, ValueError, ZeroDivisionError) as exc:
             QMessageBox.warning(self, "No se pudo abrir", str(exc))
-            return
-        self.establecer_datos(problema)
 
     # ------------------------------------------------------------------ internos
     @staticmethod
