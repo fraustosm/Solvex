@@ -8,7 +8,9 @@ from fractions import Fraction
 from plataforma_io.motor.base import Metodo
 from plataforma_io.motor.grafos.dijkstra import CaminoMasCorto
 from plataforma_io.motor.grafos.floyd_warshall import FloydWarshall
+from plataforma_io.motor.grafos.kruskal import Kruskal
 from plataforma_io.motor.grafos.modelo import Arista, Grafo
+from plataforma_io.motor.grafos.prim import Prim
 from plataforma_io.motor.lineal.dos_fases import DosFases
 from plataforma_io.motor.lineal.problema import ProblemaLineal
 from plataforma_io.motor.lineal.simplex import Simplex
@@ -72,11 +74,35 @@ def grafo_floyd() -> Grafo:
     )
 
 
+def grafo_arbol() -> Grafo:
+    """Red no dirigida de siete nodos (ejemplo clásico): el árbol de expansión mínima pesa 39."""
+    pesos = [
+        ("A", "B", 7), ("A", "D", 5), ("B", "C", 8), ("B", "D", 9), ("B", "E", 7), ("C", "E", 5),
+        ("D", "E", 15), ("D", "F", 6), ("E", "F", 8), ("E", "G", 9), ("F", "G", 11),
+    ]  # fmt: skip
+    return Grafo(
+        nodos=tuple("ABCDEFG"),
+        aristas=tuple(Arista(o, d, Fraction(w)) for o, d, w in pesos),
+        origen="A",
+        posiciones=(
+            (120, 200),
+            (350, 90),
+            (680, 90),
+            (230, 360),
+            (520, 250),
+            (400, 520),
+            (780, 430),
+        ),
+    )
+
+
 EJEMPLOS: dict[str, Callable[[], Metodo]] = {
     "noroeste": lambda: EsquinaNoroeste(transporte_clasico()),
     "vogel": lambda: Vogel(transporte_clasico()),
     "dijkstra": lambda: CaminoMasCorto(grafo_dijkstra()),
     "floyd_warshall": lambda: FloydWarshall(grafo_floyd()),
+    "kruskal": lambda: Kruskal(grafo_arbol()),
+    "prim": lambda: Prim(grafo_arbol()),
     "simplex": lambda: Simplex(lineal_clasico()),
     "dos_fases": lambda: DosFases(lineal_dos_fases()),
 }

@@ -42,8 +42,8 @@ METODOS: dict[str, InfoMetodo] = {
         InfoMetodo("vogel", FAMILIA_TRANSPORTE, Vogel, implementado=True),
         InfoMetodo("dijkstra", FAMILIA_GRAFOS, CaminoMasCorto, implementado=True),
         InfoMetodo("floyd_warshall", FAMILIA_GRAFOS, FloydWarshall, implementado=True),
-        InfoMetodo("kruskal", FAMILIA_GRAFOS, Kruskal),
-        InfoMetodo("prim", FAMILIA_GRAFOS, Prim),
+        InfoMetodo("kruskal", FAMILIA_GRAFOS, Kruskal, implementado=True),
+        InfoMetodo("prim", FAMILIA_GRAFOS, Prim, implementado=True),
         InfoMetodo("flujo_maximo", FAMILIA_GRAFOS, FlujoMaximo),
     )
 }
