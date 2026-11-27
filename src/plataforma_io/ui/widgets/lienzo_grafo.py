@@ -41,6 +41,9 @@ ESTILO_ARISTA = {
     "evaluada": (COLORES["pivote_elemento"], 3.2, Qt.PenStyle.DashLine),
     "camino": (COLORES["exito"], 4.2, Qt.PenStyle.SolidLine),
     "descartada": (COLORES["error"], 1.6, Qt.PenStyle.DotLine),
+    "flujo": (COLORES["primario"], 3.0, Qt.PenStyle.SolidLine),  # arista con flujo
+    "saturada": (COLORES["error"], 3.0, Qt.PenStyle.SolidLine),  # flujo igual a la capacidad
+    "corte": (COLORES["error"], 3.6, Qt.PenStyle.DashLine),  # arista del corte mínimo
 }
 
 
@@ -57,6 +60,8 @@ class LienzoGrafo(QWidget):
         self._estado_arista: dict[tuple[str, str], str] = {}
         self._notas: dict[str, str] = {}
         self._marcas: dict[str, str] = {}
+        self._textos_arista: list[str] | None = None
+        self._estado_indice: dict[int, str] = {}
 
     def establecer(
         self,
@@ -67,8 +72,15 @@ class LienzoGrafo(QWidget):
         estado_arista: dict[tuple[str, str], str] | None = None,
         notas: dict[str, str] | None = None,
         marcas: dict[str, str] | None = None,
+        textos_arista: list[str] | None = None,
+        estado_indice: dict[int, str] | None = None,
     ) -> None:
+        """Dibuja el grafo. ``textos_arista`` reemplaza el peso como etiqueta de cada arista y
+        ``estado_indice`` da el estilo por posición de la arista (tiene prioridad sobre
+        ``estado_arista``, que se indexa por ``(origen, destino)``)."""
         self._nodos, self._aristas, self._dirigido = nodos, aristas, dirigido
+        self._textos_arista = textos_arista
+        self._estado_indice = estado_indice or {}
         self._estado_nodo = estado_nodo or {}
         self._estado_arista = estado_arista or {}
         self._notas = notas or {}
@@ -131,7 +143,9 @@ class LienzoGrafo(QWidget):
             QPointF(b.x() - ux * r + nx, b.y() - uy * r + ny),
         )
 
-    def _estilo_arista(self, o: str, d: str) -> str:
+    def _estilo_arista(self, o: str, d: str, indice: int | None = None) -> str:
+        if indice is not None and indice in self._estado_indice:
+            return self._estado_indice[indice]
         estilo = self._estado_arista.get((o, d))
         if estilo is None and not self._dirigido:
             estilo = self._estado_arista.get((d, o))
@@ -154,20 +168,29 @@ class LienzoGrafo(QWidget):
         # aristas: las normales primero para que las resaltadas queden encima
         orden = sorted(range(len(self._aristas)), key=lambda i: self._prioridad(i))
         for i in orden:
-            self._dibujar_arista(pintor, *self._aristas[i])
+            self._dibujar_arista(pintor, i)
         for nombre, pos in self._nodos.items():
             self._dibujar_nodo(pintor, nombre, self.a_pantalla(pos))
 
     def _prioridad(self, i: int) -> int:
         o, d, _ = self._aristas[i]
-        return {"normal": 0, "descartada": 1, "arbol": 2, "camino": 3, "evaluada": 4}[
-            self._estilo_arista(o, d)
-        ]
+        orden = (
+            "normal",
+            "descartada",
+            "arbol",
+            "flujo",
+            "saturada",
+            "corte",
+            "camino",
+            "evaluada",
+        )
+        return orden.index(self._estilo_arista(o, d, i))
 
-    def _dibujar_arista(self, pintor: QPainter, o: str, d: str, peso: Fraction) -> None:
+    def _dibujar_arista(self, pintor: QPainter, indice: int) -> None:
+        o, d, peso = self._aristas[indice]
         if o not in self._nodos or d not in self._nodos:
             return
-        color, grosor, trazo = ESTILO_ARISTA[self._estilo_arista(o, d)]
+        color, grosor, trazo = ESTILO_ARISTA[self._estilo_arista(o, d, indice)]
         pintor.setPen(QPen(QColor(color), grosor, trazo))
         a, b = self._extremos(o, d)
         pintor.drawLine(a, b)
@@ -176,7 +199,7 @@ class LienzoGrafo(QWidget):
             pintor.setBrush(QBrush(QColor(color)))
             pintor.drawPolygon(_punta_flecha(a, b))
         centro = QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2)
-        texto = formatear(peso)
+        texto = self._textos_arista[indice] if self._textos_arista else formatear(peso)
         ancho = 9.0 * len(texto) + 10
         caja = QRectF(centro.x() - ancho / 2, centro.y() - 10, ancho, 20)
         pintor.setPen(QPen(QColor(COLORES["borde"]), 1))
@@ -247,6 +270,7 @@ class EditorGrafo(LienzoGrafo):
         super().__init__(parent)
         self.modelo = GrafoEditable()
         self.herramienta = "mover"
+        self.texto_peso = "Peso"  # «Capacidad» en el flujo máximo
         self._arrastrando: str | None = None
         self._pendiente: str | None = None  # origen de una arista en construcción
         self._presionado: str | None = None
@@ -308,14 +332,17 @@ class EditorGrafo(LienzoGrafo):
     # ------------------------------------------------------------------ cuadros de diálogo
     def pedir_peso(self, actual: Fraction) -> Fraction | None:
         texto, aceptado = QInputDialog.getText(
-            self, "Peso de la arista", "Peso (entero, decimal o fracción):", text=formatear(actual)
+            self,
+            f"{self.texto_peso} de la arista",
+            f"{self.texto_peso} (entero, decimal o fracción):",
+            text=formatear(actual),
         )
         if not aceptado:
             return None
         try:
             return interpretar_numero(texto)
         except ValueError:
-            self.mensaje.emit("El peso debe ser un número (por ejemplo 5, 2.5 o 5/2).")
+            self.mensaje.emit(f"{self.texto_peso} debe ser un número (por ejemplo 5, 2.5 o 5/2).")
             return None
 
     def pedir_nombre(self, actual: str) -> str | None:

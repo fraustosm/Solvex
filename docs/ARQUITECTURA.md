@@ -33,7 +33,9 @@ Convención de claves de `estado` para grafos: `nodos`, `aristas` (`(origen, des
 (Floyd-Warshall) y `final`. `Grafo` lleva `origen` y `destino` (partida y llegada, fuente y sumidero)
 y `posiciones` solo para dibujar. Kruskal y Prim agregan `aristas_arbol`, `aristas_descartadas`,
 `lista_aristas` (`(u, v, peso, estado)`), `componentes`, `peso_acumulado`, `nodos_arbol`, `candidatas` y
-`elegida`. El editor (`ui/grafo_editable.py`, `ui/widgets/lienzo_grafo.py`) y
+`elegida`. Flujo máximo agrega `flujos`, `capacidades`, `residual` (`(u, v, capacidad, hacia_adelante)`),
+`indices_adelante`, `indices_atras`, `delta`, `valor_flujo`, `corte_s`, `aristas_corte` y
+`capacidad_corte`. El editor (`ui/grafo_editable.py`, `ui/widgets/lienzo_grafo.py`) y
 el visor (`ui/visores/grafo.py`) son comunes a todos los métodos de grafos.
 
 ## Cómo agregar un método

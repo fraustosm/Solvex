@@ -133,9 +133,17 @@ def test_guardar_y_abrir_un_problema(ventana, monkeypatch, tmp_path):
 
 
 def test_metodo_no_implementado_avisa_y_no_navega(ventana, monkeypatch):
+    from dataclasses import replace
+
+    from plataforma_io.motor import registro
+
+    # todos los métodos están implementados: se simula uno pendiente para probar la protección
+    pendientes = dict(registro.METODOS)
+    pendientes["prim"] = replace(pendientes["prim"], implementado=False)
+    monkeypatch.setattr("plataforma_io.ui.ventana_principal.METODOS", pendientes)
     avisos = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a))
-    ventana.abrir_metodo("flujo_maximo")
+    ventana.abrir_metodo("prim")
     assert avisos and ventana._pila.currentWidget() is ventana.inicio
 
 
@@ -651,3 +659,61 @@ def test_arbol_no_conexo_muestra_aviso_y_bosque(ventana):
     assert "no es conexo" in ventana.resolucion._aviso.text()
     ventana.resolucion.reproductor.ir_al_final()
     assert "Bosque" in ventana.resolucion._titulo_paso.text()
+
+
+# ---------------------------------------------------------------------------- flujo máximo
+def test_flujo_maximo_red_con_flujo_residual_y_corte(ventana):
+    ventana.abrir_metodo("flujo_maximo")
+    cap = ventana.captura_grafo
+    assert "Edmonds-Karp" in cap._titulo.text()
+    assert cap._dirigido.isChecked() and not cap._dirigido.isEnabled()
+    assert cap._etq_origen.text() == "Fuente" and cap.editor.texto_peso == "Capacidad"
+    cap.cargar_ejemplo()
+    cap.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    visor = ventana.resolucion._pila.currentWidget()
+    panel = visor.panel_flujo
+    repro = ventana.resolucion.reproductor
+    repro.ir_a(1)  # búsqueda del camino S → A → C → T
+    assert "Camino: S → A → C → T (δ = 12)" in panel._resumen.text()
+    assert panel.red._textos_arista[0] == "0/16"
+    assert panel.red._estado_indice[0] == "camino"
+    repro.ir_a(2)  # tras aumentar 12
+    assert panel.red._textos_arista[0] == "12/16" and panel.red._estado_indice[2] == "camino"
+    assert ("A", "S", 12) in [(a[0], a[1], a[2]) for a in panel.residual._aristas]
+    repro.ir_al_final()
+    assert "máximo" in panel._resumen.text() and "capacidad del corte = 23" in panel._resumen.text()
+    assert panel.red._estado_nodo["S"] == "comp1" and panel.red._estado_nodo["T"] == "comp2"
+    assert "corte" in set(panel.red._estado_indice.values())
+    assert "12 + 7 + 4 = 23" in ventana.resolucion._explicacion.text()
+    panel.red.grab()
+    panel.residual.grab()
+
+
+def test_flujo_maximo_exige_dirigido_y_fuente_distinta(ventana):
+    ventana.abrir_metodo("dijkstra")
+    ventana.captura_grafo.cargar_ejemplo()  # grafo no dirigido
+    ventana.abrir_metodo("flujo_maximo")
+    cap = ventana.captura_grafo
+    assert cap.editor.modelo.dirigido  # se vuelve dirigido automáticamente
+    cap.cargar_ejemplo()
+    cap._destino.setCurrentIndex(cap._destino.findData("S"))
+    cap.resolver()
+    assert ventana._pila.currentWidget() is cap and "distintos" in cap._errores.text()
+
+
+def test_el_visor_vuelve_a_la_vista_general_tras_un_flujo(ventana):
+    ventana.abrir_metodo("flujo_maximo")
+    ventana.captura_grafo.cargar_ejemplo()
+    ventana.captura_grafo.resolver()
+    visor = ventana.resolucion._pila.currentWidget()
+    assert visor._pila.currentWidget() is visor.panel_flujo
+    ventana.abrir_metodo("dijkstra")
+    ventana.captura_grafo.cargar_ejemplo()
+    ventana.captura_grafo.resolver()
+    assert visor._pila.currentWidget() is visor._general
+
+
+def test_inicio_ya_no_muestra_metodos_proximamente(ventana):
+    textos = [b.text() for b in ventana.inicio.findChildren(QPushButton)]
+    assert len(textos) == 9 and not any("próximamente" in t for t in textos)

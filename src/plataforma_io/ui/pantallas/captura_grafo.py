@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from plataforma_io.motor.ejemplos import grafo_arbol, grafo_dijkstra, grafo_floyd
+from plataforma_io.motor.ejemplos import grafo_arbol, grafo_dijkstra, grafo_floyd, grafo_flujo
 from plataforma_io.motor.grafos.modelo import Grafo
 from plataforma_io.motor.registro import FAMILIA_GRAFOS, METODOS
 from plataforma_io.servicios.persistencia import (
@@ -42,18 +42,20 @@ HERRAMIENTAS = (
     ("eliminar", "Eliminar"),
 )
 # método → (usa origen, usa destino, obligatorios, etiqueta del origen, etiqueta del destino,
-#           admite grafos dirigidos)
+#           dirección: "libre", "no" (solo no dirigido) o "si" (solo dirigido), texto del peso)
 CONFIG = {
-    "dijkstra": (True, True, True, "Origen", "Destino", True),
-    "floyd_warshall": (True, True, False, "Ruta: origen", "Ruta: destino", True),
-    "kruskal": (False, False, False, "", "", False),
-    "prim": (True, False, False, "Nodo inicial", "", False),
+    "dijkstra": (True, True, True, "Origen", "Destino", "libre", "Peso"),
+    "floyd_warshall": (True, True, False, "Ruta: origen", "Ruta: destino", "libre", "Peso"),
+    "kruskal": (False, False, False, "", "", "no", "Peso"),
+    "prim": (True, False, False, "Nodo inicial", "", "no", "Peso"),
+    "flujo_maximo": (True, True, True, "Fuente", "Sumidero", "si", "Capacidad"),
 }
 EJEMPLOS_GRAFO = {
     "dijkstra": grafo_dijkstra,
     "floyd_warshall": grafo_floyd,
     "kruskal": grafo_arbol,
     "prim": grafo_arbol,
+    "flujo_maximo": grafo_flujo,
 }
 
 
@@ -185,9 +187,10 @@ class PantallaCapturaGrafo(QWidget):
 
     def configurar(self, clave: str, nombre: str) -> None:
         self._clave = clave
-        usa_o, usa_d, self._obligatorios, etq_o, etq_d, dirigido = CONFIG.get(
-            clave, (True, True, True, "Origen", "Destino", True)
+        usa_o, usa_d, self._obligatorios, etq_o, etq_d, direccion, texto_peso = CONFIG.get(
+            clave, (True, True, True, "Origen", "Destino", "libre", "Peso")
         )
+        self._editor.texto_peso = texto_peso
         self._usa_origen, self._usa_destino = usa_o, usa_d
         for widget, visible in (
             (self._etq_origen, usa_o),
@@ -198,9 +201,11 @@ class PantallaCapturaGrafo(QWidget):
             widget.setVisible(visible)
         self._etq_origen.setText(etq_o)
         self._etq_destino.setText(etq_d)
-        self._dirigido.setEnabled(dirigido)
-        if not dirigido and self._dirigido.isChecked():
+        self._dirigido.setEnabled(direccion == "libre")
+        if direccion == "no" and self._dirigido.isChecked():
             self._dirigido.setChecked(False)  # une las aristas opuestas (ver GrafoEditable)
+        elif direccion == "si" and not self._dirigido.isChecked():
+            self._dirigido.setChecked(True)
         self._titulo.setText(f"Redes y grafos · {nombre} · Captura")
         self._actualizar_combos()
         self._ocultar_error()

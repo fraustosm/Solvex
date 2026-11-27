@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -22,6 +23,7 @@ from plataforma_io.motor.grafos.base import INFINITO, distancia
 from plataforma_io.motor.modelos import Paso, formatear
 from plataforma_io.ui.estilos import COLORES
 from plataforma_io.ui.visores import Visor
+from plataforma_io.ui.visores.flujo import PanelFlujo
 from plataforma_io.ui.widgets.lienzo_grafo import LienzoGrafo
 
 
@@ -64,16 +66,30 @@ class VisorGrafo(Visor):
         divisor.addWidget(derecha)
         divisor.setStretchFactor(0, 5)
         divisor.setStretchFactor(1, 4)
+        self._general = divisor
+        self._flujo = PanelFlujo()
+        self._pila = QStackedWidget()
+        self._pila.addWidget(divisor)
+        self._pila.addWidget(self._flujo)
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
-        raiz.addWidget(divisor)
+        raiz.addWidget(self._pila)
 
     @property
     def lienzo(self) -> LienzoGrafo:
         return self._lienzo
 
+    @property
+    def panel_flujo(self) -> PanelFlujo:
+        return self._flujo
+
     def mostrar(self, paso: Paso) -> None:
         e = paso.estado
+        if "flujos" in e:  # flujo máximo: red con flujo y red residual
+            self._pila.setCurrentWidget(self._flujo)
+            self._flujo.mostrar(paso)
+            return
+        self._pila.setCurrentWidget(self._general)
         nodos: tuple[str, ...] = e["nodos"]
         posiciones = dict(zip(nodos, e["posiciones"], strict=True))
         aristas = [(o, d, w) for o, d, w in e["aristas"]]
