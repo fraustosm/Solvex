@@ -1,5 +1,3 @@
-import pytest
-
 from plataforma_io.motor.base import Metodo
 from plataforma_io.motor.ejemplos import EJEMPLOS
 from plataforma_io.motor.grafos.dijkstra import CaminoMasCorto
@@ -7,7 +5,6 @@ from plataforma_io.motor.grafos.modelo import Arista, Grafo
 from plataforma_io.motor.lineal.problema import ProblemaLineal, Relacion
 from plataforma_io.motor.lineal.simplex import Simplex
 from plataforma_io.motor.registro import FAMILIAS, METODOS, metodos_por_familia
-from plataforma_io.motor.transporte.problema import ProblemaTransporte
 
 
 def test_todos_los_metodos_registrados_son_metodos_con_nombre():
@@ -29,17 +26,8 @@ def test_los_metodos_implementados_tienen_ejemplo():
         assert (clave in EJEMPLOS) == info.implementado
 
 
-@pytest.mark.parametrize("clave", [c for c, i in METODOS.items() if not i.implementado])
-def test_esqueletos_aun_no_implementados(clave):
-    info = METODOS[clave]
-    if info.familia == "Transporte":
-        problema = ProblemaTransporte.desde_numeros([1], [1], [[1]])
-    elif info.familia == "Programación lineal":
-        problema = ProblemaLineal.desde_numeros(True, [1], [([1], "<=", 1)])
-    else:
-        problema = Grafo(("A", "B"), (Arista("A", "B", 1),))  # type: ignore[arg-type]
-    with pytest.raises(NotImplementedError):
-        info.clase(problema).resolver()
+def test_todos_los_metodos_estan_implementados():
+    assert all(info.implementado for info in METODOS.values())
 
 
 def test_validacion_de_lineal():

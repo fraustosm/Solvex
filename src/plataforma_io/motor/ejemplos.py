@@ -8,6 +8,7 @@ from fractions import Fraction
 from plataforma_io.motor.base import Metodo
 from plataforma_io.motor.grafos.dijkstra import CaminoMasCorto
 from plataforma_io.motor.grafos.floyd_warshall import FloydWarshall
+from plataforma_io.motor.grafos.flujo_maximo import FlujoMaximo
 from plataforma_io.motor.grafos.kruskal import Kruskal
 from plataforma_io.motor.grafos.modelo import Arista, Grafo
 from plataforma_io.motor.grafos.prim import Prim
@@ -96,11 +97,28 @@ def grafo_arbol() -> Grafo:
     )
 
 
+def grafo_flujo() -> Grafo:
+    """Red de CLRS (seis nodos): el flujo máximo de S a T es 23."""
+    capacidades = [
+        ("S", "A", 16), ("S", "B", 13), ("A", "C", 12), ("B", "A", 4), ("B", "D", 14),
+        ("C", "B", 9), ("C", "T", 20), ("D", "C", 7), ("D", "T", 4),
+    ]  # fmt: skip
+    return Grafo(
+        nodos=("S", "A", "B", "C", "D", "T"),
+        aristas=tuple(Arista(o, d, Fraction(c)) for o, d, c in capacidades),
+        dirigido=True,
+        origen="S",
+        destino="T",
+        posiciones=((80, 300), (330, 130), (330, 470), (650, 130), (650, 470), (920, 300)),
+    )
+
+
 EJEMPLOS: dict[str, Callable[[], Metodo]] = {
     "noroeste": lambda: EsquinaNoroeste(transporte_clasico()),
     "vogel": lambda: Vogel(transporte_clasico()),
     "dijkstra": lambda: CaminoMasCorto(grafo_dijkstra()),
     "floyd_warshall": lambda: FloydWarshall(grafo_floyd()),
+    "flujo_maximo": lambda: FlujoMaximo(grafo_flujo()),
     "kruskal": lambda: Kruskal(grafo_arbol()),
     "prim": lambda: Prim(grafo_arbol()),
     "simplex": lambda: Simplex(lineal_clasico()),
