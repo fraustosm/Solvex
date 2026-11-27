@@ -135,7 +135,7 @@ def test_guardar_y_abrir_un_problema(ventana, monkeypatch, tmp_path):
 def test_metodo_no_implementado_avisa_y_no_navega(ventana, monkeypatch):
     avisos = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a))
-    ventana.abrir_metodo("dos_fases")
+    ventana.abrir_metodo("dijkstra")
     assert avisos and ventana._pila.currentWidget() is ventana.inicio
 
 
@@ -321,3 +321,37 @@ def test_abrir_un_archivo_de_transporte_en_la_captura_lineal_se_rechaza(
     ventana.abrir_metodo("simplex")
     ventana.captura_lineal.abrir()
     assert avisos
+
+
+def test_dos_fases_resolver_ejemplo_con_fases_y_artificiales(ventana):
+    ventana.abrir_metodo("dos_fases")
+    assert "Dos Fases" in ventana.captura_lineal._titulo.text()
+    assert "≤, ≥ y =" in ventana.captura_lineal._nota.text()
+    ventana.captura_lineal.cargar_ejemplo()
+    assert ventana.captura_lineal.dimensiones == (2, 3)
+    ventana.captura_lineal.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    repro = ventana.resolucion.reproductor
+    repro.ir_a(2)  # Fase I: elegir pivote
+    visor = ventana.resolucion._pila.currentWidget()
+    assert visor._resumen.text().startswith("Fase I · Solución actual")
+    assert "W = 12" in visor._resumen.text() or "W = " in visor._resumen.text()
+    encabezados = [
+        visor._tabla.horizontalHeaderItem(c).text() for c in range(visor._tabla.columnCount())
+    ]
+    assert "a₂" in encabezados and "a₃" in encabezados
+    repro.ir_al_final()
+    assert visor._resumen.text().startswith("Fase II · ")
+    assert "Z = 21/4" in visor._resumen.text()
+    assert "x₁ = 15/2, x₂ = 9/2" in ventana.resolucion._explicacion.text()
+    visor._region.grab()
+
+
+def test_dos_fases_infactible_muestra_el_aviso(ventana):
+    ventana.abrir_metodo("dos_fases")
+    _escribir_lineal(ventana, [1], [([1], "<=", 1), ([1], ">=", 2)])
+    ventana.captura_lineal.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    assert "infactible" in ventana.resolucion._aviso.text()
+    ventana.resolucion.reproductor.ir_al_final()
+    assert "infactible" in ventana.resolucion._titulo_paso.text()

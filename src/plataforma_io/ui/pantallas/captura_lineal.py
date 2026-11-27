@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from plataforma_io.motor.ejemplos import lineal_clasico
+from plataforma_io.motor.ejemplos import lineal_clasico, lineal_dos_fases
 from plataforma_io.motor.lineal.notacion import nombre_x, polinomio
 from plataforma_io.motor.lineal.problema import ProblemaLineal
 from plataforma_io.motor.modelos import formatear
@@ -38,6 +38,10 @@ from plataforma_io.ui.estilos import COLORES
 
 MAX_VARIABLES = 10  # límites del documento de diseño (sección 5.3)
 MAX_RESTRICCIONES = 10
+NOTA_SIMPLEX = (
+    "El Simplex resuelve restricciones ≤ (con lado derecho no negativo); las restricciones "
+    "≥ o = requieren el método de Dos Fases."
+)
 RELACIONES = (("≤", "<="), ("≥", ">="), ("=", "="))
 
 
@@ -110,10 +114,7 @@ class PantallaCapturaLineal(QWidget):
 
         self._modelo = QLabel()
         self._modelo.setProperty("rol", "subtitulo")
-        self._nota = QLabel(
-            "El Simplex resuelve restricciones ≤ (con lado derecho no negativo); las restricciones "
-            "≥ o = requieren el método de Dos Fases."
-        )
+        self._nota = QLabel(NOTA_SIMPLEX)
         self._nota.setProperty("rol", "secundario")
         self._nota.setWordWrap(True)
         self._errores = QLabel()
@@ -161,6 +162,11 @@ class PantallaCapturaLineal(QWidget):
     def configurar(self, clave: str, nombre: str) -> None:
         self._clave = clave
         self._titulo.setText(f"{FAMILIA_LINEAL} · {nombre} · Captura")
+        self._nota.setText(
+            "Dos Fases admite restricciones ≤, ≥ y = (la Fase I busca una solución factible)."
+            if clave == "dos_fases"
+            else NOTA_SIMPLEX
+        )
         self._ocultar_error()
 
     @property
@@ -217,7 +223,9 @@ class PantallaCapturaLineal(QWidget):
         self.resolver_solicitado.emit(problema)
 
     def cargar_ejemplo(self) -> None:
-        self.establecer_datos(lineal_clasico())
+        self.establecer_datos(
+            lineal_dos_fases() if self._clave == "dos_fases" else lineal_clasico()
+        )
 
     def limpiar(self) -> None:
         n, m = self.dimensiones

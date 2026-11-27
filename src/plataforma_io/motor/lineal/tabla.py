@@ -67,3 +67,34 @@ class Tabla:
             operaciones.append((k, factor))
         self.base[fila] = columna
         return operaciones
+
+    def eliminar_fila(self, fila: int) -> None:
+        """Quita la restricción ``fila`` (por ejemplo, una restricción redundante)."""
+        del self.filas[fila + 1]
+        del self.base[fila]
+
+    def eliminar_columnas(self, columnas: set[int]) -> None:
+        """Quita columnas de variables; ninguna puede ser básica."""
+        if any(j in columnas for j in self.base):
+            raise ValueError("No se puede eliminar una columna básica.")
+        conservadas = [j for j in range(self.n_columnas) if j not in columnas]
+        nuevo = {j: k for k, j in enumerate(conservadas)}
+        self.nombres = tuple(self.nombres[j] for j in conservadas)
+        self.filas = [[f[j] for j in conservadas] + [f[-1]] for f in self.filas]
+        self.base = [nuevo[j] for j in self.base]
+
+
+def resolver_sistema(matriz: list[list[Fraction]], derecha: list[Fraction]) -> list[Fraction]:
+    """Resuelve ``matriz · y = derecha`` (cuadrada y no singular) por Gauss-Jordan exacto."""
+    n = len(matriz)
+    a = [[*fila, derecha[i]] for i, fila in enumerate(matriz)]
+    for c in range(n):
+        p = next(i for i in range(c, n) if a[i][c] != 0)
+        a[c], a[p] = a[p], a[c]
+        pivote = a[c][c]
+        a[c] = [x / pivote for x in a[c]]
+        for i in range(n):
+            if i != c and a[i][c] != 0:
+                f = a[i][c]
+                a[i] = [x - f * y for x, y in zip(a[i], a[c], strict=True)]
+    return [a[i][n] for i in range(n)]

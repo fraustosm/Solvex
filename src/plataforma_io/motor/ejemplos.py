@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from plataforma_io.motor.base import Metodo
+from plataforma_io.motor.lineal.dos_fases import DosFases
 from plataforma_io.motor.lineal.problema import ProblemaLineal
 from plataforma_io.motor.lineal.simplex import Simplex
 from plataforma_io.motor.transporte.noroeste import EsquinaNoroeste
@@ -30,8 +31,18 @@ def lineal_clasico() -> ProblemaLineal:
     )
 
 
+def lineal_dos_fases() -> ProblemaLineal:
+    """Terapia de radiación (Hillier): restricciones ≤, = y ≥; óptimo x = (15/2, 9/2), Z = 21/4."""
+    return ProblemaLineal.desde_numeros(
+        False,
+        ["0.4", "0.5"],
+        [(["0.3", "0.1"], "<=", "2.7"), (["0.5", "0.5"], "=", 6), (["0.6", "0.4"], ">=", 6)],
+    )
+
+
 EJEMPLOS: dict[str, Callable[[], Metodo]] = {
     "noroeste": lambda: EsquinaNoroeste(transporte_clasico()),
     "vogel": lambda: Vogel(transporte_clasico()),
     "simplex": lambda: Simplex(lineal_clasico()),
+    "dos_fases": lambda: DosFases(lineal_dos_fases()),
 }

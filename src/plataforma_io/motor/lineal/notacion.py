@@ -21,9 +21,25 @@ def nombre_s(k: int) -> str:
     return f"s{sub(k + 1)}"
 
 
+def nombre_e(k: int) -> str:
+    """Variable de exceso de la restricción ``k`` (base 0) de tipo ≥: ``e₁``."""
+    return f"e{sub(k + 1)}"
+
+
+def nombre_a(k: int) -> str:
+    """Variable artificial de la restricción ``k`` (base 0): ``a₁``."""
+    return f"a{sub(k + 1)}"
+
+
 def numero(valor: Fraction) -> str:
     """Número con el signo matemático ``−``; las fracciones se muestran como ``3/2``."""
     return formatear(valor).replace("-", MENOS)
+
+
+def numero_p(valor: Fraction) -> str:
+    """Como ``numero`` pero entre paréntesis si es una fracción (para divisiones: ``(3/10)``)."""
+    texto = numero(valor)
+    return f"({texto})" if "/" in texto else texto
 
 
 def polinomio(coeficientes: Sequence[Fraction], nombres: Sequence[str]) -> str:

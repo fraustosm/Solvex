@@ -17,6 +17,8 @@ Reglas (sección 6.1 del documento de diseño):
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from fractions import Fraction
 
 from plataforma_io.motor.base import Metodo
@@ -25,6 +27,7 @@ from plataforma_io.motor.lineal.notacion import (
     nombre_s,
     nombre_x,
     numero,
+    numero_p,
     polinomio,
 )
 from plataforma_io.motor.lineal.problema import ProblemaLineal, Relacion, Restriccion
@@ -60,6 +63,15 @@ def normalizar(r: Restriccion) -> tuple[tuple[Fraction, ...], Relacion, Fraction
     )
 
 
+@dataclass(frozen=True)
+class _Iteracion:
+    """Resultado de una fase: pivotes hechos, si hubo degeneración y la columna no acotada."""
+
+    iteraciones: int
+    degenerada: bool
+    no_acotada: int | None
+
+
 class Simplex(Metodo):
     """Simplex con tabla de fracciones; ``regla`` es ``"dantzig"`` (con Bland de salvaguarda)."""
 
@@ -71,9 +83,28 @@ class Simplex(Metodo):
         if regla not in ("dantzig", "bland"):
             raise ValueError("La regla debe ser 'dantzig' o 'bland'.")
         self.regla = regla
+        self._obj = "Z"  # nombre de la función objetivo de la fase en curso (Z o W)
+        self._prefijo = ""  # encabezado de los títulos de pasos («Fase II · »)
 
     # ------------------------------------------------------------------ validación
     def validar(self) -> list[ErrorValidacion]:
+        errores = self._validar_estructura()
+        for k, r in enumerate(self.problema.restricciones, start=1):
+            if (
+                len(r.coeficientes) == self.problema.n_variables
+                and normalizar(r)[1] is not Relacion.MENOR_IGUAL
+            ):
+                errores.append(
+                    ErrorValidacion(
+                        f"restriccion_{k}",
+                        f"La restricción {k} es de tipo ≥ o = y requiere variables artificiales: "
+                        "resuélvala con el método de Dos Fases.",
+                    )
+                )
+        return errores
+
+    def _validar_estructura(self) -> list[ErrorValidacion]:
+        """Errores de forma (comunes al Simplex y a Dos Fases): sin variables, sin restricciones…"""
         p = self.problema
         errores: list[ErrorValidacion] = []
         if p.n_variables == 0:
@@ -91,14 +122,6 @@ class Simplex(Metodo):
                     )
                 )
                 continue
-            if normalizar(r)[1] is not Relacion.MENOR_IGUAL:
-                errores.append(
-                    ErrorValidacion(
-                        f"restriccion_{k}",
-                        f"La restricción {k} es de tipo ≥ o = y requiere variables artificiales: "
-                        "resuélvala con el método de Dos Fases.",
-                    )
-                )
         return errores
 
     # ------------------------------------------------------------------ resolución
@@ -137,6 +160,9 @@ class Simplex(Metodo):
                 "objetivo": p.objetivo,
                 "maximizar": p.maximizar,
                 "valor_z": valor_z(),
+                "nombre_obj": "Z",
+                "fase": None,
+                "artificiales": (),
                 "razones": None,
                 "columna_pivote": None,
                 "fila_pivote": None,
@@ -145,89 +171,32 @@ class Simplex(Metodo):
 
         pasos: list[Paso] = [self._paso_inicial(p, normalizadas, estado(), signo, nombres)]
         mensajes: list[str] = []
-        degenerada = False
-        estancado = False  # el pivote anterior fue degenerado (razón 0)
-        iteraciones = 0
-
-        while True:
-            if iteraciones >= MAX_ITERACIONES:
-                raise RuntimeError("Se superó el número máximo de iteraciones del Simplex.")
-            fila0 = tabla.filas[0]
-            negativos = [j for j in range(tabla.n_columnas) if fila0[j] < 0]
-            if not negativos:
-                break
-            iteraciones += 1
-            usar_bland = self.regla == "bland" or estancado
-            entrante, nota_entrante = self._elegir_entrante(tabla, negativos, usar_bland, estancado)
-            razones = self._razones(tabla, entrante)
-            positivas = [(r, i) for i, r in enumerate(razones) if r is not None]
-            if not positivas:
-                pasos.append(
-                    self._paso_no_acotado(
-                        len(pasos) + 1,
-                        tabla,
-                        entrante,
-                        etiqueta_z,
-                        nota_entrante,
-                        iteraciones,
-                        estado(columna_pivote=entrante),
-                    )
-                )
-                mensajes.append(
-                    "Solución no acotada: la función objetivo puede mejorar indefinidamente "
-                    f"aumentando {tabla.nombres[entrante]}."
-                )
-                return Solucion(
-                    tipo=TipoSolucion.NO_ACOTADA,
-                    valores={
-                        "iteraciones": iteraciones - 1,
-                        "columna_no_acotada": nombres[entrante],
-                    },
-                    objetivo=None,
-                    pasos=pasos,
-                    mensajes=mensajes,
-                )
-            minima = min(r for r, _ in positivas)
-            empatadas = [i for r, i in positivas if r == minima]
-            saliente = min(empatadas, key=lambda i: tabla.base[i])
-            if len(empatadas) > 1 or minima == 0:
-                degenerada = True
-            pasos.append(
-                self._paso_seleccion(
-                    len(pasos) + 1,
-                    tabla,
-                    iteraciones,
-                    etiqueta_z,
-                    entrante,
-                    nota_entrante,
-                    razones,
-                    minima,
-                    empatadas,
-                    saliente,
-                    estado(razones=tuple(razones), columna_pivote=entrante, fila_pivote=saliente),
-                )
+        res = self._iterar(
+            tabla,
+            pasos,
+            estado=estado,
+            valor=valor_z,
+            etiqueta_z=etiqueta_z,
+            obj="Z",
+            prefijo="",
+            recorrido=recorrido,
+            n=n,
+        )
+        iteraciones, degenerada = res.iteraciones, res.degenerada
+        if res.no_acotada is not None:
+            mensajes.append(
+                "Solución no acotada: la función objetivo puede mejorar indefinidamente "
+                f"aumentando {tabla.nombres[res.no_acotada]}."
             )
-            variable_saliente = tabla.base[saliente]
-            valor_antes = valor_z()
-            pivote = tabla.filas[saliente + 1][entrante]
-            operaciones = tabla.pivotear(saliente, entrante)
-            estancado = minima == 0 and self.regla == "dantzig"
-            recorrido.append(self._punto(tabla, n))
-            pasos.append(
-                self._paso_pivoteo(
-                    len(pasos) + 1,
-                    tabla,
-                    iteraciones,
-                    etiqueta_z,
-                    entrante,
-                    saliente,
-                    variable_saliente,
-                    pivote,
-                    operaciones,
-                    valor_antes,
-                    valor_z(),
-                    estado(columna_pivote=entrante, fila_pivote=saliente),
-                )
+            return Solucion(
+                tipo=TipoSolucion.NO_ACOTADA,
+                valores={
+                    "iteraciones": iteraciones,
+                    "columna_no_acotada": nombres[res.no_acotada],
+                },
+                objetivo=None,
+                pasos=pasos,
+                mensajes=mensajes,
             )
 
         # --- Tabla óptima
@@ -286,6 +255,98 @@ class Simplex(Metodo):
             pasos=pasos,
             mensajes=mensajes,
         )
+
+    # ------------------------------------------------------------------ iteraciones
+    def _iterar(
+        self,
+        tabla: Tabla,
+        pasos: list[Paso],
+        *,
+        estado: Callable[..., dict[str, object]],
+        valor: Callable[[], Fraction],
+        etiqueta_z: str,
+        obj: str,
+        prefijo: str,
+        recorrido: list[tuple[Fraction, ...]],
+        n: int,
+    ) -> _Iteracion:
+        """Pivotea hasta el óptimo o hasta detectar que no está acotado (una fase del Simplex).
+
+        ``estado(**extra)`` construye el ``estado`` de cada paso, ``valor()`` da el valor actual de
+        la función objetivo de la fase (``obj``: ``Z`` o ``W``) y ``prefijo`` encabeza los títulos
+        (por ejemplo ``Fase II · ``). Agrega los pasos a ``pasos``.
+        """
+        self._obj, self._prefijo = obj, prefijo
+        degenerada = False
+        estancado = False  # el pivote anterior fue degenerado (razón 0)
+        iteraciones = 0
+        while True:
+            if iteraciones >= MAX_ITERACIONES:
+                raise RuntimeError("Se superó el número máximo de iteraciones del Simplex.")
+            fila0 = tabla.filas[0]
+            negativos = [j for j in range(tabla.n_columnas) if fila0[j] < 0]
+            if not negativos:
+                return _Iteracion(iteraciones, degenerada, None)
+            iteraciones += 1
+            usar_bland = self.regla == "bland" or estancado
+            entrante, nota_entrante = self._elegir_entrante(tabla, negativos, usar_bland, estancado)
+            razones = self._razones(tabla, entrante)
+            positivas = [(r, i) for i, r in enumerate(razones) if r is not None]
+            if not positivas:
+                pasos.append(
+                    self._paso_no_acotado(
+                        len(pasos) + 1,
+                        tabla,
+                        entrante,
+                        etiqueta_z,
+                        nota_entrante,
+                        iteraciones,
+                        estado(columna_pivote=entrante),
+                    )
+                )
+                return _Iteracion(iteraciones - 1, degenerada, entrante)
+            minima = min(r for r, _ in positivas)
+            empatadas = [i for r, i in positivas if r == minima]
+            saliente = min(empatadas, key=lambda i: tabla.base[i])
+            if len(empatadas) > 1 or minima == 0:
+                degenerada = True
+            pasos.append(
+                self._paso_seleccion(
+                    len(pasos) + 1,
+                    tabla,
+                    iteraciones,
+                    etiqueta_z,
+                    entrante,
+                    nota_entrante,
+                    razones,
+                    minima,
+                    empatadas,
+                    saliente,
+                    estado(razones=tuple(razones), columna_pivote=entrante, fila_pivote=saliente),
+                )
+            )
+            variable_saliente = tabla.base[saliente]
+            valor_antes = valor()
+            pivote = tabla.filas[saliente + 1][entrante]
+            operaciones = tabla.pivotear(saliente, entrante)
+            estancado = minima == 0 and self.regla == "dantzig"
+            recorrido.append(self._punto(tabla, n))
+            pasos.append(
+                self._paso_pivoteo(
+                    len(pasos) + 1,
+                    tabla,
+                    iteraciones,
+                    etiqueta_z,
+                    entrante,
+                    saliente,
+                    variable_saliente,
+                    pivote,
+                    operaciones,
+                    valor_antes,
+                    valor(),
+                    estado(columna_pivote=entrante, fila_pivote=saliente),
+                )
+            )
 
     # ------------------------------------------------------------------ selección
     @staticmethod
@@ -423,7 +484,7 @@ class Simplex(Metodo):
             else:
                 marca = "  ← mínima" if i in empatadas else ""
                 partes.append(
-                    f"   fila {etiqueta}: {numero(fila[-1])} / {numero(fila[entrante])} = "
+                    f"   fila {etiqueta}: {numero_p(fila[-1])} / {numero_p(fila[entrante])} = "
                     f"{numero(r)}{marca}"
                 )
         partes.append(
@@ -438,7 +499,8 @@ class Simplex(Metodo):
             )
         elif minima == 0:
             partes.append(
-                "   La razón mínima es 0: el pivote es degenerado (el valor de Z no mejora)."
+                f"   La razón mínima es 0: el pivote es degenerado "
+                f"(el valor de {self._obj} no mejora)."
             )
         pivote = tabla.filas[saliente + 1][entrante]
         partes.append(
@@ -447,7 +509,7 @@ class Simplex(Metodo):
         )
         return Paso(
             indice=indice,
-            titulo=f"Iteración {k}: elegir pivote ({nombres[entrante]} entra, "
+            titulo=f"{self._prefijo}Iteración {k}: elegir pivote ({nombres[entrante]} entra, "
             f"{nombres[tabla.base[saliente]]} sale)",
             explicacion="\n".join(partes),
             estado=estado,
@@ -473,8 +535,9 @@ class Simplex(Metodo):
         e, s = nombres[entrante], nombres[variable_saliente]
 
         partes = [
-            f"Iteración {k}: pivoteo de Gauss-Jordan; {e} entra a la base y {s} sale.",
-            f"   F({s}) ← F({s}) / {numero(pivote)}   (la fila del pivote queda con 1 en la "
+            f"{self._prefijo}Iteración {k}: pivoteo de Gauss-Jordan; {e} entra a la base "
+            f"y {s} sale.",
+            f"   F({s}) ← F({s}) / {numero_p(pivote)}   (la fila del pivote queda con 1 en la "
             f"columna {e} y pasa a ser la fila de {e})",
         ]
         for r, factor in operaciones:
@@ -500,7 +563,7 @@ class Simplex(Metodo):
         partes.append(f"Nueva solución básica: {basicas}; las demás variables valen 0.")
         mejora = z_despues - z_antes
         partes.append(
-            f"Z = {numero(z_despues)} (antes {numero(z_antes)}"
+            f"{self._obj} = {numero(z_despues)} (antes {numero(z_antes)}"
             + (
                 f", cambio {numero(mejora)})."
                 if mejora != 0
@@ -509,7 +572,7 @@ class Simplex(Metodo):
         )
         return Paso(
             indice=indice,
-            titulo=f"Iteración {k}: pivotear",
+            titulo=f"{self._prefijo}Iteración {k}: pivotear",
             explicacion="\n".join(partes),
             estado=estado,
             resaltados=((saliente + 1, entrante),),
@@ -532,14 +595,14 @@ class Simplex(Metodo):
         )
         return Paso(
             indice=indice,
-            titulo="Solución no acotada",
+            titulo=f"{self._prefijo}Solución no acotada",
             explicacion=(
                 f"Iteración {k}. Variable entrante: {e} ({numero(tabla.filas[0][entrante])}), "
                 f"{nota}\n"
                 f"Columna de {e} en las restricciones: {columna}. Ninguna entrada es positiva, "
                 "así que no existe razón θ: ninguna restricción limita el aumento de "
                 f"{e}.\nPuede aumentarse {e} sin límite manteniendo la factibilidad y mejorando "
-                f"{etiqueta_z} en cada unidad: el problema es no acotado y no tiene solución "
+                f"{self._obj} en cada unidad: el problema es no acotado y no tiene solución "
                 "óptima finita."
             ),
             estado=estado,
@@ -560,8 +623,10 @@ class Simplex(Metodo):
         degenerada: bool,
         etiqueta_z: str,
         estado: dict[str, object],
+        nombres_holgura: list[str | None] | None = None,
     ) -> Paso:
         n, m = p.n_variables, len(p.restricciones)
+        etiquetas = nombres_holgura or [nombre_s(k) for k in range(m)]
         partes = [
             f"Prueba de optimalidad: todos los coeficientes de la fila {etiqueta_z} son ≥ 0; "
             "ninguna variable no básica puede mejorar el objetivo. La solución es óptima.",
@@ -571,10 +636,14 @@ class Simplex(Metodo):
             f"Valor óptimo: Z = {numero(z)}"
             + ("" if p.maximizar else f" (Z′ = {numero(-z)}, Z = −Z′)")
             + ".",
-            "Holguras (RF-15): "
+            "Holguras y excesos (RF-15): "
             + "; ".join(
-                f"{nombre_s(k)} = {numero(holguras[k])}"
-                + (" (restricción activa)" if holguras[k] == 0 else " (con holgura)")
+                (
+                    f"restricción {k + 1} es una igualdad (siempre activa)"
+                    if etiquetas[k] is None
+                    else f"{etiquetas[k]} = {numero(holguras[k])}"
+                    + (" (restricción activa)" if holguras[k] == 0 else " (con holgura)")
+                )
                 for k in range(m)
             )
             + ".",

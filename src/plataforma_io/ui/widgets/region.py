@@ -104,6 +104,14 @@ class WidgetRegion(QWidget):
             pintor.setPen(QPen(QColor(COLORES["exito"]), 1.5))
             pintor.setBrush(QBrush(relleno))
             pintor.drawPolygon(poligono)
+        elif vertices:
+            # Región degenerada (por ejemplo, con una igualdad): un segmento o un punto.
+            pintor.setPen(QPen(QColor(COLORES["exito"]), 4.5))
+            extremos = [px(float(x), float(y)) for x, y in vertices]
+            if len(extremos) == 2:
+                pintor.drawLine(extremos[0], extremos[1])
+            else:
+                pintor.drawPoint(extremos[0])
         pintor.setBrush(Qt.BrushStyle.NoBrush)
 
         # Rectas de las restricciones

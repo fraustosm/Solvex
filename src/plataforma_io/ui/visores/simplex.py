@@ -49,7 +49,10 @@ class VisorSimplex(Visor):
         self._tabla = QTableWidget()
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self._tabla.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        cabecera = self._tabla.horizontalHeader()
+        cabecera.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        cabecera.setStretchLastSection(True)
+        cabecera.setMinimumSectionSize(46)
         self._tabla.verticalHeader().setVisible(False)
         self._resumen = QLabel()
         self._resumen.setWordWrap(True)
@@ -88,6 +91,11 @@ class VisorSimplex(Visor):
         self._tabla.setColumnCount(n_cols + 2 + int(con_razon))
         encabezados = ["Base", *nombres, "LD"] + (["θ"] if con_razon else [])
         self._tabla.setHorizontalHeaderLabels(encabezados)
+        for c in e.get("artificiales", ()):  # las columnas artificiales se distinguen en gris
+            cabecera = QTableWidgetItem(nombres[c])
+            cabecera.setForeground(QBrush(QColor(COLORES["descartado"])))
+            cabecera.setBackground(QBrush(QColor(COLORES["agotada"])))
+            self._tabla.setHorizontalHeaderItem(c + 1, cabecera)
 
         for r in range(m + 1):
             es_z = r == 0
@@ -132,7 +140,11 @@ class VisorSimplex(Visor):
                 )
         n = e["n_originales"]
         punto = ", ".join(f"{nombres[j]} = {numero(v)}" for j, v in enumerate(e["punto"][:n]))
-        self._resumen.setText(f"Solución actual: {punto} · Z = {numero(e['valor_z'])}")
+        fase = {1: "Fase I · ", 2: "Fase II · "}.get(e.get("fase"), "")
+        objetivo = e.get("nombre_obj", "Z")
+        self._resumen.setText(
+            f"{fase}Solución actual: {punto} · {objetivo} = {numero(e['valor_z'])}"
+        )
 
         region = e["region"]
         self._region.setVisible(region is not None)
