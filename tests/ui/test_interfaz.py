@@ -827,3 +827,169 @@ def test_las_tablas_de_numeros_dibujan_fracciones_con_el_delegado(ventana):
     pintor.end()
     assert any(imagen.pixel(x, y) != 0xFFFFFFFF for x in range(120) for y in range(40))
     assert delegado.sizeHint(opcion, tabla.model().index(0, 5)).width() > 0
+
+
+# ---------------------------------------------------------------------------- exportación
+def _resolver_para_exportar(ventana, clave, cargar):
+    ventana.abrir_metodo(clave)
+    cargar()
+    return ventana.resolucion
+
+
+def test_exportar_pdf_del_procedimiento_completo(ventana, monkeypatch, tmp_path):
+    from PySide6.QtPdf import QPdfDocument
+
+    ventana.abrir_metodo("simplex")
+    ventana.captura_lineal.cargar_ejemplo()
+    ventana.captura_lineal.resolver()
+    res = ventana.resolucion
+    ruta = tmp_path / "procedimiento"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(ruta), ""))
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a[2]))
+    res.reproductor.ir_a(2)
+    res.exportar_pdf()
+    archivo = tmp_path / "procedimiento.pdf"  # agrega la extensión si falta
+    assert archivo.exists() and archivo.read_bytes().startswith(b"%PDF")
+    assert avisos and "6 pasos" in avisos[0]
+    assert res.reproductor.indice == 2  # la pantalla vuelve al paso en que estaba
+    pdf = QPdfDocument()
+    pdf.load(str(archivo))
+    texto = "\n".join(pdf.getAllText(i).text() for i in range(pdf.pageCount()))
+    assert pdf.pageCount() >= 3
+    assert "Método Simplex" in texto and "Datos del problema" in texto and "Resultado" in texto
+    assert "Paso 6 de 6" in texto and "Solución óptima" in texto
+    assert "Página 1" in texto
+
+
+def test_exportar_imagenes_de_un_paso_y_de_todos(ventana, monkeypatch, tmp_path):
+    from PySide6.QtGui import QImage
+
+    ventana.abrir_metodo("dijkstra")
+    ventana.captura_grafo.cargar_ejemplo()
+    ventana.captura_grafo.resolver()
+    res = ventana.resolucion
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a[2]))
+    uno = tmp_path / "paso.png"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(uno), ""))
+    res.reproductor.ir_a(3)
+    res.exportar_imagen_paso()
+    imagen = QImage(str(uno))
+    assert not imagen.isNull() and imagen.width() == 1600 and imagen.height() > 600
+    carpeta = tmp_path / "pasos"
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: str(carpeta))
+    res.exportar_imagenes()
+    archivos = sorted(p.name for p in carpeta.iterdir())
+    total = len(res._solucion.pasos)
+    assert archivos == [f"paso_{i:02d}.png" for i in range(1, total + 1)]
+    assert len(avisos) == 2 and f"{total} imágenes" in avisos[1]
+
+
+def test_exportar_cancelando_el_dialogo_no_escribe_nada(ventana, monkeypatch, tmp_path):
+    ventana.abrir_metodo("vogel")
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.resolver()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: ("", ""))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: "")
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a))
+    res = ventana.resolucion
+    res.exportar_pdf()
+    res.exportar_imagen_paso()
+    res.exportar_imagenes()
+    assert avisos == [] and list(tmp_path.iterdir()) == []
+
+
+def test_exportar_con_error_de_escritura_muestra_un_aviso(ventana, monkeypatch, tmp_path):
+    ventana.abrir_metodo("noroeste")
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.resolver()
+    imagen = tmp_path / "no_existe" / "paso.png"  # la carpeta no existe
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(imagen), ""))
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: avisos.append(a[2]))
+    ventana.resolucion.exportar_imagen_paso()
+    assert avisos and "No se pudo escribir" in avisos[0]
+
+
+def test_el_menu_exportar_ofrece_las_tres_opciones(ventana):
+    res = ventana.resolucion
+    textos = [a.text() for a in res._btn_exportar.menu().actions()]
+    assert textos == [
+        "PDF del procedimiento completo…",
+        "Imagen PNG del paso actual…",
+        "Imágenes PNG de todos los pasos…",
+    ]
+
+
+@pytest.mark.parametrize(
+    "clave",
+    [
+        "noroeste",
+        "vogel",
+        "simplex",
+        "dos_fases",
+        "dijkstra",
+        "floyd_warshall",
+        "kruskal",
+        "prim",
+        "flujo_maximo",
+    ],
+)
+def test_todos_los_metodos_se_exportan_a_pdf(ventana, monkeypatch, tmp_path, clave):
+    from PySide6.QtPdf import QPdfDocument
+
+    from plataforma_io.motor.registro import METODOS
+
+    info = METODOS[clave]
+    pantalla = {
+        "Transporte": ventana.captura,
+        "Programación lineal": ventana.captura_lineal,
+        "Redes y grafos": ventana.captura_grafo,
+    }[info.familia]
+    ventana.abrir_metodo(clave)
+    pantalla.cargar_ejemplo()
+    pantalla.resolver()
+    ruta = tmp_path / f"{clave}.pdf"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(ruta), ""))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    ventana.resolucion.exportar_pdf()
+    pdf = QPdfDocument()
+    assert pdf.load(str(ruta)) == QPdfDocument.Error.None_
+    assert pdf.pageCount() >= 2
+    assert info.nombre in pdf.getAllText(0).text()
+
+
+def test_exportar_con_la_ventana_visible_usa_la_captura_de_alta_resolucion(
+    ventana, monkeypatch, tmp_path
+):
+    from PySide6.QtGui import QImage
+
+    ventana.resize(1180, 760)
+    ventana.show()
+    ventana.abrir_metodo("vogel")
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.resolver()
+    visor = ventana.resolucion._pila.currentWidget()
+    from plataforma_io.ui.exportacion import ExportadorProcedimiento
+
+    exportador = ExportadorProcedimiento(
+        "Prueba",
+        "Transporte",
+        ventana.resolucion._solucion,
+        visor,
+        ventana.resolucion.reproductor.ir_a,
+    )
+    imagen = exportador.imagen_visor(1)
+    assert isinstance(imagen, QImage) and imagen.width() == visor.width() * 2
+    destino = tmp_path / "visible.pdf"
+    exportador.exportar_pdf(destino)
+    assert destino.stat().st_size > 20_000
+
+
+def test_nombre_de_archivo_seguro():
+    from plataforma_io.ui.exportacion import nombre_archivo
+
+    assert nombre_archivo("Redes y grafos · Dijkstra") == "Redes_y_grafos_Dijkstra"
+    assert nombre_archivo("¿¡·!?") == "procedimiento"

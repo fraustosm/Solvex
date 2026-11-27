@@ -47,6 +47,15 @@ el visor (`ui/visores/grafo.py`) son comunes a todos los métodos de grafos.
 5. Crear (o reutilizar) su visor en `ui/visores/` y asociarlo en `crear_visor`.
 6. Escribir pruebas en `tests/motor/` con casos de referencia (bibliografía) y casos especiales.
 
+## Ejemplos, notación y exportación
+
+* `motor/biblioteca.py` guarda los ejemplos precargados por método (`Ejemplo`: nombre, enunciado,
+  problema, resultado esperado, tipo y objetivo); una prueba verifica que cada uno da lo que anuncia.
+* `ui/notacion_html.py` convierte el texto de los pasos en HTML con tipografía matemática (cursivas,
+  subíndices, superíndices y fracciones). La interfaz conserva siempre el texto plano original.
+* `ui/exportacion.py` genera el PDF y las imágenes a partir del visor que muestra cada paso; vive en
+  `ui` porque depende de los visores.
+
 ## Captura de datos
 
 La lectura y validación de lo que escribe el usuario está en `ui/entrada.py` (sin Qt, con pruebas

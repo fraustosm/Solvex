@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
+    QMenu,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QStackedWidget,
@@ -17,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from plataforma_io.motor.modelos import Solucion
+from plataforma_io.ui.exportacion import ExportadorProcedimiento, nombre_archivo
 from plataforma_io.ui.notacion_html import a_html
 from plataforma_io.ui.visores import Visor, crear_visor
 from plataforma_io.ui.widgets.reproductor import ReproductorPasos
@@ -48,10 +55,21 @@ class PantallaResolucion(QWidget):
         self._btn_regresar.clicked.connect(self.regresar.emit)
         self._btn_editar = QPushButton("Editar datos")
         self._btn_editar.clicked.connect(self.editar_datos.emit)
+        self._btn_exportar = QPushButton("Exportar")
+        self._btn_exportar.setToolTip("Exportar el procedimiento a PDF o imagen (Ctrl+P)")
+        menu = QMenu(self._btn_exportar)
+        self._accion_pdf = menu.addAction("PDF del procedimiento completo…")
+        self._accion_pdf.triggered.connect(self.exportar_pdf)
+        self._accion_png = menu.addAction("Imagen PNG del paso actual…")
+        self._accion_png.triggered.connect(self.exportar_imagen_paso)
+        self._accion_pngs = menu.addAction("Imágenes PNG de todos los pasos…")
+        self._accion_pngs.triggered.connect(self.exportar_imagenes)
+        self._btn_exportar.setMenu(menu)
         self._titulo = QLabel()
         self._titulo.setProperty("rol", "titulo")
         fila.addWidget(self._btn_regresar)
         fila.addWidget(self._titulo, 1)
+        fila.addWidget(self._btn_exportar)
         fila.addWidget(self._btn_editar)
         raiz.addWidget(barra)
 
@@ -118,6 +136,7 @@ class PantallaResolucion(QWidget):
             ("Left", self._reproductor.anterior),
             ("Home", self._reproductor.ir_al_inicio),
             ("End", self._reproductor.ir_al_final),
+            ("Ctrl+P", self.exportar_pdf),
         ):
             atajo = QShortcut(QKeySequence(tecla), self)
             atajo.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -150,6 +169,97 @@ class PantallaResolucion(QWidget):
             self._lista.item(k).setToolTip(f"{paso.indice}. {paso.titulo}")
         self._lista.blockSignals(False)
         self._reproductor.cargar(len(solucion.pasos))
+
+    # ------------------------------------------------------------------ exportación (RF-07)
+    def _exportador(self) -> ExportadorProcedimiento | None:
+        if self._solucion is None:
+            return None
+        self._reproductor.detener()
+        return ExportadorProcedimiento(
+            self._titulo.text(),
+            self._familia,
+            self._solucion,
+            self._pila.currentWidget(),
+            self._reproductor.ir_a,
+        )
+
+    def _exportar(self, accion: Callable[[ExportadorProcedimiento], str]) -> None:
+        """Ejecuta una exportación con cursor de espera y devuelve la pantalla al paso actual."""
+        exportador = self._exportador()
+        if exportador is None:
+            return
+        actual = self._reproductor.indice
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            mensaje = accion(exportador)
+        except OSError as exc:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "No se pudo exportar", str(exc))
+            return
+        finally:
+            if QApplication.overrideCursor() is not None:
+                QApplication.restoreOverrideCursor()
+            self._reproductor.ir_a(actual)
+        QMessageBox.information(self, "Exportación terminada", mensaje)
+
+    def exportar_pdf(self) -> None:
+        """Pide el archivo y guarda el procedimiento completo en PDF."""
+        if self._solucion is None:
+            return
+        ruta, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar a PDF",
+            f"{nombre_archivo(self._titulo.text())}.pdf",
+            "Documento PDF (*.pdf)",
+        )
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".pdf"):
+            ruta += ".pdf"
+
+        def accion(e: ExportadorProcedimiento) -> str:
+            e.exportar_pdf(ruta)
+            return (
+                f"Se guardó el procedimiento completo ({len(e.solucion.pasos)} pasos) en:\n{ruta}"
+            )
+
+        self._exportar(accion)
+
+    def exportar_imagen_paso(self) -> None:
+        """Pide el archivo y guarda el paso que se está viendo como imagen PNG."""
+        if self._solucion is None:
+            return
+        indice = self._reproductor.indice
+        ruta, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar el paso actual",
+            f"{nombre_archivo(self._titulo.text())}_paso_{indice + 1:02d}.png",
+            "Imagen PNG (*.png)",
+        )
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".png"):
+            ruta += ".png"
+
+        def accion(e: ExportadorProcedimiento) -> str:
+            e.exportar_imagen(indice, ruta)
+            return f"Se guardó el paso {indice + 1} en:\n{ruta}"
+
+        self._exportar(accion)
+
+    def exportar_imagenes(self) -> None:
+        """Pide una carpeta y guarda una imagen PNG por cada paso."""
+        if self._solucion is None:
+            return
+        carpeta = QFileDialog.getExistingDirectory(self, "Carpeta para las imágenes de los pasos")
+        if not carpeta:
+            return
+
+        def accion(e: ExportadorProcedimiento) -> str:
+            escritas = e.exportar_imagenes(carpeta)
+            return f"Se guardaron {len(escritas)} imágenes en:\n{carpeta}"
+
+        self._exportar(accion)
 
     def _fila_elegida(self, fila: int) -> None:
         if fila >= 0:

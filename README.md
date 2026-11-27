@@ -25,7 +25,7 @@ análisis, diseño y planeación (arquitectura en tres capas, modelo de pasos y 
 | Árbol de expansión mínima: Kruskal y Prim | Terminado, con pruebas (ver `docs/CAMBIOS_ARBOL_EXPANSION.md`) |
 | Flujo máximo (Edmonds-Karp, red residual, corte mínimo) | Terminado, con pruebas (ver `docs/CAMBIOS_FLUJO_MAXIMO.md`) |
 | Captura de programación lineal (Simplex) | Terminado, con pruebas |
-| Exportación a PDF | Pendiente |
+| Exportación del procedimiento a PDF o imagen, ejemplos precargados y notación tipográfica | Terminado, con pruebas (ver `docs/CAMBIOS_EXPORTACION_EJEMPLOS_NOTACION.md`) |
 
 ## Ejecución en VS Code
 
