@@ -17,7 +17,10 @@ interfaz no recalcula nada: el visor de cada familia interpreta las claves de `e
 
 Convención de claves de `estado` para transporte: `costos`, `oferta`, `demanda`, `asignaciones`
 (diccionario `(fila, columna) -> cantidad`), `oferta_restante`, `demanda_restante`,
-`filas_agotadas`, `columnas_agotadas`, `ficticio_origen`, `ficticio_destino`.
+`filas_agotadas`, `columnas_agotadas`, `ficticio_origen`, `ficticio_destino`. Vogel agrega `penalizaciones_filas`,
+`penalizaciones_columnas` (tuplas; `None` en las líneas ya eliminadas), `linea_seleccionada`
+(`("fila", i)` / `("columna", j)` / `None`) e `iteracion`; el visor dibuja la fila y columna de
+penalización solo si esas claves existen.
 
 ## Cómo agregar un método
 

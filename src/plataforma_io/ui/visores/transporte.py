@@ -1,4 +1,4 @@
-"""Visor de matrices de transporte (Esquina Noroeste y, próximamente, Vogel)."""
+"""Visor de matrices de transporte (Esquina Noroeste y Vogel)."""
 
 from __future__ import annotations
 
@@ -41,7 +41,11 @@ def _item(
 
 
 class VisorTransporte(Visor):
-    """Matriz de costos con asignaciones; la última fila y columna muestran demanda y oferta."""
+    """Matriz de costos con asignaciones; la última fila y columna muestran demanda y oferta.
+
+    Si el estado trae ``penalizaciones_filas`` y ``penalizaciones_columnas`` (Vogel) se agregan una
+    columna y una fila de penalizaciones y se resalta la línea elegida en la iteración.
+    """
 
     def __init__(self) -> None:
         super().__init__()
@@ -63,26 +67,40 @@ class VisorTransporte(Visor):
         columnas_agotadas: frozenset[int] = e["columnas_agotadas"]
         resaltados = set(paso.resaltados)
 
+        hay_pen = "penalizaciones_filas" in e
+        pen_f = e.get("penalizaciones_filas", ())
+        pen_c = e.get("penalizaciones_columnas", ())
+        seleccion: tuple[str, int] | None = e.get("linea_seleccionada")
+
         etiquetas_o = [
             f"O{i + 1}" + ("*" if e["ficticio_origen"] and i == m - 1 else "") for i in range(m)
         ]
         etiquetas_d = [
             f"D{j + 1}" + ("*" if e["ficticio_destino"] and j == n - 1 else "") for j in range(n)
         ]
+        encabezado_f = [*etiquetas_o, "Demanda"] + (["Penalización"] if hay_pen else [])
+        encabezado_c = [*etiquetas_d, "Oferta"] + (["Penalización"] if hay_pen else [])
         self._tabla.clear()
-        self._tabla.setRowCount(m + 1)
-        self._tabla.setColumnCount(n + 1)
-        self._tabla.setVerticalHeaderLabels([*etiquetas_o, "Demanda"])
-        self._tabla.setHorizontalHeaderLabels([*etiquetas_d, "Oferta"])
+        self._tabla.setRowCount(m + 1 + int(hay_pen))
+        self._tabla.setColumnCount(n + 1 + int(hay_pen))
+        self._tabla.setVerticalHeaderLabels(encabezado_f)
+        self._tabla.setHorizontalHeaderLabels(encabezado_c)
 
         for i in range(m):
             for j in range(n):
                 costo = formatear(costos[i][j])
                 asignada = asignaciones.get((i, j))
+                # La línea elegida se resalta solo en las celdas que seguían vigentes.
+                en_seleccion = seleccion is not None and (
+                    (seleccion == ("fila", i) and j not in columnas_agotadas)
+                    or (seleccion == ("columna", j) and i not in filas_agotadas)
+                )
                 if (i, j) in resaltados:
                     fondo, color = COLORES["pivote_elemento"], None
                 elif asignada is not None:
                     fondo, color = COLORES["asignada"], None
+                elif en_seleccion:
+                    fondo, color = COLORES["pivote_fila"], None
                 elif i in filas_agotadas or j in columnas_agotadas:
                     fondo, color = COLORES["agotada"], COLORES["descartado"]
                 else:
@@ -110,3 +128,24 @@ class VisorTransporte(Visor):
                 _item(f"{formatear(restante)} de {formatear(total)}", fondo=COLORES["agotada"]),
             )
         self._tabla.setItem(m, n, _item("", fondo=COLORES["agotada"]))
+        if hay_pen:
+            for i in range(m):
+                self._tabla.setItem(
+                    i, n + 1, self._celda_penalizacion(pen_f[i], seleccion == ("fila", i))
+                )
+            for j in range(n):
+                self._tabla.setItem(
+                    m + 1, j, self._celda_penalizacion(pen_c[j], seleccion == ("columna", j))
+                )
+            self._tabla.setItem(m, n + 1, _item("", fondo=COLORES["agotada"]))
+            self._tabla.setItem(m + 1, n, _item("", fondo=COLORES["agotada"]))
+            self._tabla.setItem(m + 1, n + 1, _item("", fondo=COLORES["agotada"]))
+
+    @staticmethod
+    def _celda_penalizacion(valor: Fraction | None, elegida: bool) -> QTableWidgetItem:
+        """Penalización de una línea; ``—`` si la línea ya no estaba vigente en la iteración."""
+        if valor is None:
+            return _item("—", fondo=COLORES["agotada"], color=COLORES["descartado"])
+        if elegida:
+            return _item(formatear(valor), fondo=COLORES["pivote_elemento"], negrita=True)
+        return _item(formatear(valor))

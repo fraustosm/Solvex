@@ -39,7 +39,7 @@ METODOS: dict[str, InfoMetodo] = {
         InfoMetodo("simplex", FAMILIA_LINEAL, Simplex),
         InfoMetodo("dos_fases", FAMILIA_LINEAL, DosFases),
         InfoMetodo("noroeste", FAMILIA_TRANSPORTE, EsquinaNoroeste, implementado=True),
-        InfoMetodo("vogel", FAMILIA_TRANSPORTE, Vogel),
+        InfoMetodo("vogel", FAMILIA_TRANSPORTE, Vogel, implementado=True),
         InfoMetodo("dijkstra", FAMILIA_GRAFOS, CaminoMasCorto),
         InfoMetodo("floyd_warshall", FAMILIA_GRAFOS, FloydWarshall),
         InfoMetodo("kruskal", FAMILIA_GRAFOS, Kruskal),

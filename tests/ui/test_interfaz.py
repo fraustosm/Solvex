@@ -136,3 +136,31 @@ def test_metodo_no_implementado_avisa_y_no_navega(ventana, monkeypatch):
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a))
     ventana.abrir_metodo("simplex")
     assert avisos and ventana._pila.currentWidget() is ventana.inicio
+
+
+def test_vogel_resolver_ejemplo_y_ver_penalizaciones(ventana):
+    ventana.abrir_metodo("vogel")
+    assert "Vogel" in ventana.captura._titulo.text()
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    repro = ventana.resolucion.reproductor
+    repro.siguiente()  # iteración 1
+    assert "Iteración 1" in ventana.resolucion._titulo_paso.text()
+    assert "p(O3) = 14 − 0 = 14" in ventana.resolucion._explicacion.text()
+    tabla = ventana.resolucion._pila.currentWidget()._tabla
+    assert tabla.columnCount() == 4 + 2 and tabla.rowCount() == 3 + 2
+    assert tabla.horizontalHeaderItem(5).text() == "Penalización"
+    assert tabla.item(2, 5).text() == "14"  # penalización de O3
+    assert tabla.item(4, 0).text() == "10"  # penalización de D1
+    repro.ir_al_final()
+    assert "Resumen" in ventana.resolucion._titulo_paso.text()
+    assert "425" in ventana.resolucion._explicacion.text()
+
+
+def test_noroeste_sigue_sin_columna_de_penalizacion(ventana):
+    ventana.abrir_metodo("noroeste")
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.resolver()
+    tabla = ventana.resolucion._pila.currentWidget()._tabla
+    assert tabla.columnCount() == 4 + 1 and tabla.rowCount() == 3 + 1

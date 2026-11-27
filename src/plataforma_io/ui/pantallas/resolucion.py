@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QPushButton,
+    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -80,15 +81,25 @@ class PantallaResolucion(QWidget):
 
         panel_explicacion = QFrame()
         panel_explicacion.setObjectName("panel")
-        panel_explicacion.setFixedHeight(160)
+        panel_explicacion.setFixedHeight(240)
         le = QVBoxLayout(panel_explicacion)
         self._titulo_paso = QLabel()
         self._titulo_paso.setProperty("rol", "subtitulo")
         self._explicacion = QLabel()
+        self._explicacion.setTextFormat(Qt.TextFormat.PlainText)
         self._explicacion.setWordWrap(True)
         self._explicacion.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self._explicacion.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # Las explicaciones de Vogel (penalizaciones de cada línea) pueden ser largas: con scroll.
+        desplazable = QScrollArea()
+        desplazable.setWidgetResizable(True)
+        desplazable.setFrameShape(QFrame.Shape.NoFrame)
+        desplazable.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }"
+        )
+        desplazable.setWidget(self._explicacion)
         le.addWidget(self._titulo_paso)
-        le.addWidget(self._explicacion, 1)
+        le.addWidget(desplazable, 1)
         centro.addWidget(panel_explicacion)
         cuerpo.addLayout(centro, 1)
         raiz.addLayout(cuerpo, 1)
