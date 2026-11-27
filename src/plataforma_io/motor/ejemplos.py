@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from fractions import Fraction
 
 from plataforma_io.motor.base import Metodo
+from plataforma_io.motor.grafos.dijkstra import CaminoMasCorto
+from plataforma_io.motor.grafos.floyd_warshall import FloydWarshall
+from plataforma_io.motor.grafos.modelo import Arista, Grafo
 from plataforma_io.motor.lineal.dos_fases import DosFases
 from plataforma_io.motor.lineal.problema import ProblemaLineal
 from plataforma_io.motor.lineal.simplex import Simplex
@@ -40,9 +44,39 @@ def lineal_dos_fases() -> ProblemaLineal:
     )
 
 
+def grafo_dijkstra() -> Grafo:
+    """Red no dirigida de seis nodos (ejemplo clásico): la ruta A→E más corta mide 20."""
+    pesos = [
+        ("A", "B", 7), ("A", "C", 9), ("A", "F", 14), ("B", "C", 10), ("B", "D", 15),
+        ("C", "D", 11), ("C", "F", 2), ("D", "E", 6), ("E", "F", 9),
+    ]  # fmt: skip
+    return Grafo(
+        nodos=("A", "B", "C", "D", "E", "F"),
+        aristas=tuple(Arista(o, d, Fraction(w)) for o, d, w in pesos),
+        origen="A",
+        destino="E",
+        posiciones=((100, 300), (300, 120), (330, 330), (620, 130), (880, 300), (560, 480)),
+    )
+
+
+def grafo_floyd() -> Grafo:
+    """Red dirigida de cuatro nodos con una arista negativa y sin ciclos negativos."""
+    pesos = [("A", "C", -2), ("C", "D", 2), ("D", "B", -1), ("B", "A", 4), ("B", "C", 3)]
+    return Grafo(
+        nodos=("A", "B", "C", "D"),
+        aristas=tuple(Arista(o, d, Fraction(w)) for o, d, w in pesos),
+        dirigido=True,
+        origen="B",
+        destino="D",
+        posiciones=((150, 150), (150, 450), (800, 150), (800, 450)),
+    )
+
+
 EJEMPLOS: dict[str, Callable[[], Metodo]] = {
     "noroeste": lambda: EsquinaNoroeste(transporte_clasico()),
     "vogel": lambda: Vogel(transporte_clasico()),
+    "dijkstra": lambda: CaminoMasCorto(grafo_dijkstra()),
+    "floyd_warshall": lambda: FloydWarshall(grafo_floyd()),
     "simplex": lambda: Simplex(lineal_clasico()),
     "dos_fases": lambda: DosFases(lineal_dos_fases()),
 }
