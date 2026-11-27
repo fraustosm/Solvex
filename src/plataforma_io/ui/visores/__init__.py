@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QWidget
 
 from plataforma_io.motor.modelos import Paso
-from plataforma_io.motor.registro import FAMILIA_LINEAL, FAMILIA_TRANSPORTE
+from plataforma_io.motor.registro import FAMILIA_GRAFOS, FAMILIA_LINEAL, FAMILIA_TRANSPORTE
 
 
 class Visor(QWidget):
@@ -16,8 +16,9 @@ class Visor(QWidget):
 
 
 def crear_visor(familia: str) -> Visor:
-    """Devuelve el visor de la familia. TODO: visor de grafos."""
+    """Devuelve el visor de la familia."""
     from plataforma_io.ui.visores.generico import VisorGenerico
+    from plataforma_io.ui.visores.grafo import VisorGrafo
     from plataforma_io.ui.visores.simplex import VisorSimplex
     from plataforma_io.ui.visores.transporte import VisorTransporte
 
@@ -25,4 +26,6 @@ def crear_visor(familia: str) -> Visor:
         return VisorTransporte()
     if familia == FAMILIA_LINEAL:
         return VisorSimplex()
+    if familia == FAMILIA_GRAFOS:
+        return VisorGrafo()
     return VisorGenerico()

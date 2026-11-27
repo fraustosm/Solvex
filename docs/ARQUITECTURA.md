@@ -27,6 +27,13 @@ Convención de claves de `estado` para programación lineal (Simplex): `nombres`
 `fila_pivote`, `etiqueta_z`, `n_originales`, `punto`, `recorrido`, `region` (solo con 2 variables),
 `objetivo`, `valor_z`, `nombre_obj` (`Z` o `W`), `fase` (1, 2 o `None`), `artificiales` y `final`. `resaltados` trae `(fila_de_la_tabla, columna)` del pivote.
 
+Convención de claves de `estado` para grafos: `nodos`, `aristas` (`(origen, destino, peso)`),
+`dirigido`, `posiciones`, `origen`, `destino` y las de resaltado: `etiquetas` y `previos` (Dijkstra),
+`permanentes`, `actual`, `aristas_evaluadas`, `aristas_camino`, `camino`, `matriz`, `k` y `cambios`
+(Floyd-Warshall) y `final`. `Grafo` lleva `origen` y `destino` (partida y llegada, fuente y sumidero)
+y `posiciones` solo para dibujar. El editor (`ui/grafo_editable.py`, `ui/widgets/lienzo_grafo.py`) y
+el visor (`ui/visores/grafo.py`) son comunes a todos los métodos de grafos.
+
 ## Cómo agregar un método
 
 1. Crear la clase en `motor/<familia>/`, heredando de la clase base de la familia (o de `Metodo`).

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 
+from plataforma_io.motor.grafos.modelo import Grafo
 from plataforma_io.motor.lineal.problema import ProblemaLineal
 from plataforma_io.motor.modelos import a_fraccion, suma
 from plataforma_io.motor.transporte.notacion import sub
@@ -122,3 +123,49 @@ def leer_problema_lineal(
         maximizar, [x for x in objetivo if x is not None], restricciones
     )
     return problema, []
+
+
+def leer_matriz_adyacencia(
+    textos: Sequence[Sequence[str]],
+    nombres: Sequence[str],
+    dirigido: bool,
+) -> tuple[Grafo | None, list[ErrorCelda]]:
+    """Construye el grafo de una matriz de adyacencia con pesos (RF-22).
+
+    Una celda vacía, ``∞`` o ``-`` significa «sin arista»; la diagonal se ignora. En un grafo no
+    dirigido la matriz debe ser simétrica. Devuelve ``(grafo, [])`` o ``(None, errores)``.
+    """
+    n = len(textos)
+    errores: list[ErrorCelda] = []
+    pesos: list[list[Fraction | None]] = [[None] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            texto = textos[i][j].strip()
+            if i == j or texto in ("", "∞", "-"):
+                continue
+            try:
+                pesos[i][j] = interpretar_numero(texto)
+            except ValueError:
+                errores.append(
+                    ErrorCelda(
+                        i, j, f"({nombres[i]}, {nombres[j]}): escriba un número o deje vacío."
+                    )
+                )
+    if not dirigido and not errores:
+        for i in range(n):
+            for j in range(i + 1, n):
+                if pesos[i][j] != pesos[j][i]:
+                    errores.append(
+                        ErrorCelda(
+                            j,
+                            i,
+                            f"({nombres[i]}, {nombres[j]}): en un grafo no dirigido la matriz debe "
+                            "ser simétrica.",
+                        )
+                    )
+    if errores:
+        return None, errores
+    try:
+        return Grafo.desde_matriz(pesos, nombres, dirigido), []
+    except ValueError as exc:  # pragma: no cover - ya validado arriba
+        return None, [ErrorCelda(0, 0, str(exc))]

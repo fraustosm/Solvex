@@ -135,7 +135,7 @@ def test_guardar_y_abrir_un_problema(ventana, monkeypatch, tmp_path):
 def test_metodo_no_implementado_avisa_y_no_navega(ventana, monkeypatch):
     avisos = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a))
-    ventana.abrir_metodo("dijkstra")
+    ventana.abrir_metodo("kruskal")
     assert avisos and ventana._pila.currentWidget() is ventana.inicio
 
 
@@ -355,3 +355,227 @@ def test_dos_fases_infactible_muestra_el_aviso(ventana):
     assert "infactible" in ventana.resolucion._aviso.text()
     ventana.resolucion.reproductor.ir_al_final()
     assert "infactible" in ventana.resolucion._titulo_paso.text()
+
+
+# ---------------------------------------------------------------------------- grafos
+def _clic(widget, x, y, boton=None):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    QTest.mouseClick(
+        widget,
+        boton or Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(int(x), int(y)),
+    )
+
+
+def _pantalla(editor, nombre):
+    p = editor.a_pantalla(editor.modelo.nodos[nombre])
+    return p.x(), p.y()
+
+
+def test_dijkstra_ejemplo_nodos_etiquetas_y_ruta(ventana):
+    ventana.abrir_metodo("dijkstra")
+    assert ventana._pila.currentWidget() is ventana.captura_grafo
+    assert "Dijkstra" in ventana.captura_grafo._titulo.text()
+    ventana.captura_grafo.cargar_ejemplo()
+    assert "6 nodos · 9 aristas · no dirigido" in ventana.captura_grafo._estado.text()
+    ventana.captura_grafo.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    visor = ventana.resolucion._pila.currentWidget()
+    repro = ventana.resolucion.reproductor
+    repro.siguiente()  # A permanente
+    tabla = visor._tabla
+    assert [tabla.item(i, 0).text() for i in range(6)] == list("ABCDEF")
+    assert tabla.item(0, 3).text() == "permanente" and tabla.item(1, 1).text() == "7"
+    assert tabla.item(3, 1).text() == "∞" and tabla.item(1, 2).text() == "A"
+    repro.ir_al_final()
+    assert "Ruta más corta" in ventana.resolucion._titulo_paso.text()
+    assert "A → C → F → E" in ventana.resolucion._explicacion.text()
+    assert visor._lienzo._estado_arista[("C", "F")] == "camino"
+    visor._lienzo.grab()
+
+
+def test_floyd_ejemplo_matriz_y_ruta(ventana):
+    ventana.abrir_metodo("floyd_warshall")
+    assert "Floyd-Warshall" in ventana.captura_grafo._titulo.text()
+    ventana.captura_grafo.cargar_ejemplo()
+    assert ventana.captura_grafo._dirigido.isChecked()
+    ventana.captura_grafo.resolver()
+    visor = ventana.resolucion._pila.currentWidget()
+    ventana.resolucion.reproductor.ir_a(1)  # iteración 1: intermedio A
+    tabla = visor._tabla
+    assert tabla.rowCount() == 4 and tabla.columnCount() == 4
+    assert tabla.item(1, 2).text() == "2"  # d(B,C) mejora de 3 a 2
+    assert tabla.item(1, 2).background().color().name().lower() == "#f5b041"
+    ventana.resolucion.reproductor.ir_al_final()
+    assert "B → A → C → D" in ventana.resolucion._explicacion.text()
+    assert tabla.item(1, 3).text() == "4"
+
+
+def test_floyd_sin_ruta_consultada_y_ciclo_negativo(ventana):
+    ventana.abrir_metodo("floyd_warshall")
+    cap = ventana.captura_grafo
+    ed = cap.editor
+    cap.limpiar()
+    cap._dirigido.setChecked(True)
+    for x in (100, 400, 700):
+        ed.agregar_nodo_en(x, 300)
+    for a, b, w in (("A", "B", 1), ("B", "C", -3), ("C", "A", 1)):
+        ed.modelo.agregar_arista(a, b, Fraction(w))
+    ed.refrescar()
+    assert cap._origen.currentData() is None  # en Floyd la ruta es opcional
+    cap.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    assert "negativo" in ventana.resolucion._aviso.text()
+
+
+def test_editor_con_el_raton_crear_conectar_mover_y_eliminar(ventana, monkeypatch):
+    ventana.abrir_metodo("dijkstra")
+    cap = ventana.captura_grafo
+    cap.limpiar()
+    ed = cap.editor
+    ed.resize(900, 560)
+    monkeypatch.setattr(ed, "pedir_peso", lambda actual: Fraction(7))
+    cap.elegir_herramienta("nodo")
+    for x, y in ((150, 150), (450, 150), (750, 450)):
+        _clic(ed, x, y)
+    assert list(ed.modelo.nodos) == ["A", "B", "C"]
+    cap.elegir_herramienta("arista")
+    _clic(ed, *_pantalla(ed, "A"))
+    _clic(ed, *_pantalla(ed, "B"))
+    assert ed.modelo.aristas == [("A", "B", 7)]
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    # arrastrar de B a C también crea la arista
+    pb, pc = _pantalla(ed, "B"), _pantalla(ed, "C")
+    QTest.mousePress(
+        ed,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(int(pb[0]), int(pb[1])),
+    )
+    QTest.mouseMove(ed, QPoint(int(pc[0]), int(pc[1])))
+    QTest.mouseRelease(
+        ed,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(int(pc[0]), int(pc[1])),
+    )
+    assert ("B", "C", 7) in ed.modelo.aristas
+    # mover un nodo
+    cap.elegir_herramienta("mover")
+    antes = ed.modelo.nodos["C"]
+    pc = _pantalla(ed, "C")
+    QTest.mousePress(
+        ed,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(int(pc[0]), int(pc[1])),
+    )
+    QTest.mouseMove(ed, QPoint(int(pc[0]) - 120, int(pc[1]) - 60))
+    QTest.mouseRelease(
+        ed,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(int(pc[0]) - 120, int(pc[1]) - 60),
+    )
+    assert ed.modelo.nodos["C"] != antes
+    # eliminar una arista por su punto medio y luego un nodo
+    cap.elegir_herramienta("eliminar")
+    a, b = ed.a_pantalla(ed.modelo.nodos["A"]), ed.a_pantalla(ed.modelo.nodos["B"])
+    _clic(ed, (a.x() + b.x()) / 2, (a.y() + b.y()) / 2 + 1)
+    assert ("A", "B", 7) not in ed.modelo.aristas
+    _clic(ed, *_pantalla(ed, "C"))
+    assert list(ed.modelo.nodos) == ["A", "B"] and ed.modelo.aristas == []
+    assert "2 nodos · 0 aristas" in cap._estado.text()
+
+
+def test_editor_doble_clic_renombra_edita_peso_y_agrega(ventana, monkeypatch):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    ventana.abrir_metodo("dijkstra")
+    cap = ventana.captura_grafo
+    cap.cargar_ejemplo()
+    ed = cap.editor
+    ed.resize(900, 560)
+    monkeypatch.setattr(ed, "pedir_nombre", lambda actual: "Inicio")
+    px, py = _pantalla(ed, "A")
+    QTest.mouseDClick(
+        ed, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(px), int(py))
+    )
+    assert "Inicio" in ed.modelo.nodos and ed.modelo.aristas[0][0] == "Inicio"
+    monkeypatch.setattr(ed, "pedir_peso", lambda actual: Fraction(99))
+    a, b = ed.a_pantalla(ed.modelo.nodos["C"]), ed.a_pantalla(ed.modelo.nodos["F"])
+    QTest.mouseDClick(
+        ed,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(int((a.x() + b.x()) / 2), int((a.y() + b.y()) / 2)),
+    )
+    assert ("C", "F", 99) in ed.modelo.aristas
+    n = len(ed.modelo.nodos)
+    QTest.mouseDClick(ed, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(20, 20))
+    assert len(ed.modelo.nodos) == n + 1
+
+
+def test_captura_grafo_validaciones(ventana):
+    ventana.abrir_metodo("dijkstra")
+    cap = ventana.captura_grafo
+    cap.limpiar()
+    cap.resolver()
+    assert ventana._pila.currentWidget() is cap and "al menos un nodo" in cap._errores.text()
+    cap.cargar_ejemplo()
+    cap.editor.modelo.aristas[0] = ("A", "B", Fraction(-4))
+    cap.resolver()  # el motor rechaza el peso negativo y la pantalla lo muestra
+    assert ventana._pila.currentWidget() is cap and "Floyd-Warshall" in cap._errores.text()
+
+
+def test_matriz_de_adyacencia_crea_el_grafo(ventana, monkeypatch):
+    from plataforma_io.ui.pantallas.dialogo_matriz import DialogoMatriz
+
+    ventana.abrir_metodo("dijkstra")
+    cap = ventana.captura_grafo
+    cap.limpiar()
+    dlg = DialogoMatriz(cap)
+    dlg._nodos.setValue(3)
+    t = dlg._tabla
+    t.item(0, 1).setText("4")
+    t.item(1, 0).setText("4")
+    t.item(1, 2).setText("5/2")
+    dlg.aceptar()  # no simétrica: no acepta
+    assert dlg.grafo is None and not dlg._error.isHidden()
+    t.item(2, 1).setText("5/2")
+    dlg.aceptar()
+    assert dlg.grafo is not None and len(dlg.grafo.aristas) == 2
+    monkeypatch.setattr(DialogoMatriz, "exec", lambda self: self.aceptar() or True)
+    # al abrirse desde la captura, parte del grafo actual y lo reemplaza
+    cap.cargar_ejemplo()
+    assert cap.importar_matriz() is True
+    assert len(cap.editor.modelo.nodos) == 6 and len(cap.editor.modelo.aristas) == 9
+
+
+def test_guardar_y_abrir_un_grafo(ventana, monkeypatch, tmp_path):
+    ruta = tmp_path / "red.ioproblema"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(ruta), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(ruta), ""))
+    ventana.abrir_metodo("dijkstra")
+    cap = ventana.captura_grafo
+    cap.cargar_ejemplo()
+    esperado = cap.leer()
+    cap.guardar()
+    cap.limpiar()
+    cap.abrir()
+    assert cap.leer() == esperado and cap.leer().posiciones == esperado.posiciones
+    # un archivo de otra familia se rechaza
+    avisos = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: avisos.append(a))
+    ventana.abrir_metodo("noroeste")
+    ventana.captura.cargar_ejemplo()
+    ventana.captura.guardar()
+    ventana.abrir_metodo("dijkstra")
+    cap.abrir()
+    assert avisos

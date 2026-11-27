@@ -6,7 +6,8 @@ from PySide6.QtWidgets import QMainWindow, QMessageBox, QStackedWidget
 
 from plataforma_io import NOMBRE_APP, SUBTITULO_APP
 from plataforma_io.motor.base import ProblemaInvalido
-from plataforma_io.motor.registro import FAMILIA_LINEAL, FAMILIA_TRANSPORTE, METODOS
+from plataforma_io.motor.registro import FAMILIA_GRAFOS, FAMILIA_LINEAL, FAMILIA_TRANSPORTE, METODOS
+from plataforma_io.ui.pantallas.captura_grafo import PantallaCapturaGrafo
 from plataforma_io.ui.pantallas.captura_lineal import PantallaCapturaLineal
 from plataforma_io.ui.pantallas.captura_transporte import PantallaCapturaTransporte
 from plataforma_io.ui.pantallas.inicio import PantallaInicio
@@ -23,13 +24,24 @@ class VentanaPrincipal(QMainWindow):
         self.inicio = PantallaInicio()
         self.captura = PantallaCapturaTransporte()
         self.captura_lineal = PantallaCapturaLineal()
+        self.captura_grafo = PantallaCapturaGrafo()
         self.resolucion = PantallaResolucion()
         self._pila = QStackedWidget()
-        for pantalla in (self.inicio, self.captura, self.captura_lineal, self.resolucion):
+        for pantalla in (
+            self.inicio,
+            self.captura,
+            self.captura_lineal,
+            self.captura_grafo,
+            self.resolucion,
+        ):
             self._pila.addWidget(pantalla)
         self.setCentralWidget(self._pila)
         self._clave_actual = ""
-        self._capturas = {FAMILIA_TRANSPORTE: self.captura, FAMILIA_LINEAL: self.captura_lineal}
+        self._capturas = {
+            FAMILIA_TRANSPORTE: self.captura,
+            FAMILIA_LINEAL: self.captura_lineal,
+            FAMILIA_GRAFOS: self.captura_grafo,
+        }
         self._captura_actual = self.captura
 
         self.inicio.metodo_elegido.connect(self.abrir_metodo)
