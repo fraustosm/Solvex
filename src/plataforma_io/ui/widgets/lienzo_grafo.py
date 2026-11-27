@@ -26,6 +26,13 @@ COLOR_NODO = {
     "actual": (COLORES["pivote_elemento"], COLORES["advertencia_texto"]),
     "camino": (COLORES["asignada"], COLORES["exito"]),
     "seleccionado": (COLORES["pivote_elemento"], COLORES["advertencia_texto"]),
+    # componentes conexas (Kruskal): un tono por componente
+    "comp0": ("#D5EBD9", COLORES["exito"]),
+    "comp1": ("#DCE9F8", COLORES["primario"]),
+    "comp2": ("#FBE3E0", COLORES["error"]),
+    "comp3": ("#E8DDF5", "#6B4BA3"),
+    "comp4": ("#FFF1CC", COLORES["advertencia_texto"]),
+    "comp5": ("#D9F0F2", "#1F7A8C"),
 }
 # Estado de una arista → (color, grosor, estilo)
 ESTILO_ARISTA = {
@@ -33,6 +40,7 @@ ESTILO_ARISTA = {
     "arbol": (COLORES["primario"], 2.6, Qt.PenStyle.SolidLine),
     "evaluada": (COLORES["pivote_elemento"], 3.2, Qt.PenStyle.DashLine),
     "camino": (COLORES["exito"], 4.2, Qt.PenStyle.SolidLine),
+    "descartada": (COLORES["error"], 1.6, Qt.PenStyle.DotLine),
 }
 
 
@@ -152,7 +160,9 @@ class LienzoGrafo(QWidget):
 
     def _prioridad(self, i: int) -> int:
         o, d, _ = self._aristas[i]
-        return {"normal": 0, "arbol": 1, "evaluada": 2, "camino": 3}[self._estilo_arista(o, d)]
+        return {"normal": 0, "descartada": 1, "arbol": 2, "camino": 3, "evaluada": 4}[
+            self._estilo_arista(o, d)
+        ]
 
     def _dibujar_arista(self, pintor: QPainter, o: str, d: str, peso: Fraction) -> None:
         if o not in self._nodos or d not in self._nodos:

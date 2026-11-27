@@ -10,14 +10,16 @@ from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
+    QLabel,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from plataforma_io.motor.grafos.base import INFINITO, distancia
-from plataforma_io.motor.modelos import Paso
+from plataforma_io.motor.modelos import Paso, formatear
 from plataforma_io.ui.estilos import COLORES
 from plataforma_io.ui.visores import Visor
 from plataforma_io.ui.widgets.lienzo_grafo import LienzoGrafo
@@ -49,11 +51,19 @@ class VisorGrafo(Visor):
         self._tabla = QTableWidget()
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self._resumen = QLabel()
+        self._resumen.setWordWrap(True)
+        self._resumen.setProperty("rol", "subtitulo")
+        derecha = QWidget()
+        disposicion = QVBoxLayout(derecha)
+        disposicion.setContentsMargins(0, 0, 0, 0)
+        disposicion.addWidget(self._resumen)
+        disposicion.addWidget(self._tabla, 1)
         divisor = QSplitter(Qt.Orientation.Horizontal)
         divisor.addWidget(self._lienzo)
-        divisor.addWidget(self._tabla)
-        divisor.setStretchFactor(0, 3)
-        divisor.setStretchFactor(1, 2)
+        divisor.addWidget(derecha)
+        divisor.setStretchFactor(0, 5)
+        divisor.setStretchFactor(1, 4)
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(divisor)
@@ -89,8 +99,24 @@ class VisorGrafo(Visor):
             estado_nodo[nodos[e["k"]]] = "actual"
         if e["actual"] is not None and not final and etiquetas is not None:
             estado_nodo[e["actual"]] = "actual"
+        arbol = "lista_aristas" in e or "nodos_arbol" in e
+        if "lista_aristas" in e:  # Kruskal: componentes en colores y aristas según su estado
+            for i, comp in enumerate(c for c in e["componentes"] if len(c) > 1):
+                for v in comp:
+                    estado_nodo[v] = f"comp{i % 6}"
+        if "nodos_arbol" in e:  # Prim: nodos del árbol en verde
+            for v in e["nodos_arbol"]:
+                estado_nodo[v] = "permanente"
+            if e["actual"] is not None:
+                estado_nodo[e["actual"]] = "actual"
+        if arbol:
+            for arista in e.get("aristas_descartadas", ()):
+                estado_arista[arista] = "descartada"
+            for arista in e["aristas_arbol"]:
+                estado_arista[arista] = "camino"
         for arista in e["aristas_evaluadas"]:
-            estado_arista[arista] = "evaluada"
+            if not (arbol and "nodos_arbol" in e and arista in estado_arista):
+                estado_arista[arista] = "evaluada"
         for arista in e["aristas_camino"]:
             estado_arista[arista] = "camino"
         for v in e["camino"]:
@@ -105,12 +131,68 @@ class VisorGrafo(Visor):
             posiciones, aristas, dirigido, estado_nodo, estado_arista, notas, marcas
         )
 
-        if e["matriz"] is not None:
+        self._resumen.setVisible(arbol)
+        if arbol:
+            n_arbol = len(e["aristas_arbol"])
+            self._resumen.setText(
+                f"Peso acumulado: {formatear(e['peso_acumulado'])} · Aristas en el árbol: "
+                f"{n_arbol} de {len(nodos) - 1}"
+            )
+        if "lista_aristas" in e:
+            self._tabla_kruskal(e["lista_aristas"], set(e["aristas_evaluadas"]))
+        elif "nodos_arbol" in e:
+            self._tabla_prim(e.get("candidatas", ()), e.get("elegida"))
+        elif e["matriz"] is not None:
             self._tabla_matriz(nodos, e["matriz"], e["k"], set(e["cambios"]), e["camino"])
         elif etiquetas is not None and previos is not None:
             self._tabla_etiquetas(nodos, etiquetas, previos, permanentes, e["actual"], final)
 
     # ------------------------------------------------------------------ tablas
+    def _tabla_kruskal(
+        self,
+        lista: tuple[tuple[str, str, Fraction, str], ...],
+        actuales: set[tuple[str, str]],
+    ) -> None:
+        t = self._tabla
+        t.clear()
+        t.setRowCount(len(lista))
+        t.setColumnCount(4)
+        t.setHorizontalHeaderLabels(["#", "Arista", "Peso", "Estado"])
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        t.horizontalHeader().setStretchLastSection(True)
+        t.verticalHeader().setVisible(False)
+        for i, (u, v, w, estado) in enumerate(lista):
+            if (u, v) in actuales and estado != "pendiente":
+                fondo = COLORES["pivote_elemento"]
+            elif estado == "aceptada":
+                fondo = COLORES["asignada"]
+            elif estado == "descartada":
+                fondo = COLORES["agotada"]
+            else:
+                fondo = None
+            color = COLORES["descartado"] if estado == "descartada" else None
+            for c, texto in enumerate((str(i + 1), f"{u}-{v}", formatear(w), estado)):
+                t.setItem(i, c, _item(texto, fondo=fondo, color=color, negrita=c == 1))
+
+    def _tabla_prim(
+        self,
+        candidatas: tuple[tuple[str, str, Fraction], ...],
+        elegida: tuple[str, str] | None,
+    ) -> None:
+        t = self._tabla
+        t.clear()
+        t.setRowCount(len(candidatas))
+        t.setColumnCount(3)
+        t.setHorizontalHeaderLabels(["Candidata", "Peso", "Elegida"])
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        t.horizontalHeader().setStretchLastSection(True)
+        t.verticalHeader().setVisible(False)
+        for i, (u, v, w) in enumerate(candidatas):
+            es = (u, v) == elegida
+            fondo = COLORES["pivote_elemento"] if es else None
+            for c, texto in enumerate((f"{u}-{v}", formatear(w), "✔" if es else "")):
+                t.setItem(i, c, _item(texto, fondo=fondo, negrita=es))
+
     def _tabla_etiquetas(
         self,
         nodos: tuple[str, ...],

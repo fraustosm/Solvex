@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from plataforma_io.motor.ejemplos import grafo_dijkstra, grafo_floyd
+from plataforma_io.motor.ejemplos import grafo_arbol, grafo_dijkstra, grafo_floyd
 from plataforma_io.motor.grafos.modelo import Grafo
 from plataforma_io.motor.registro import FAMILIA_GRAFOS, METODOS
 from plataforma_io.servicios.persistencia import (
@@ -41,10 +41,19 @@ HERRAMIENTAS = (
     ("arista", "Arista"),
     ("eliminar", "Eliminar"),
 )
-# método → (origen y destino obligatorios, etiqueta del origen, etiqueta del destino)
-EXTREMOS = {
-    "dijkstra": (True, "Origen", "Destino"),
-    "floyd_warshall": (False, "Ruta: origen", "Ruta: destino"),
+# método → (usa origen, usa destino, obligatorios, etiqueta del origen, etiqueta del destino,
+#           admite grafos dirigidos)
+CONFIG = {
+    "dijkstra": (True, True, True, "Origen", "Destino", True),
+    "floyd_warshall": (True, True, False, "Ruta: origen", "Ruta: destino", True),
+    "kruskal": (False, False, False, "", "", False),
+    "prim": (True, False, False, "Nodo inicial", "", False),
+}
+EJEMPLOS_GRAFO = {
+    "dijkstra": grafo_dijkstra,
+    "floyd_warshall": grafo_floyd,
+    "kruskal": grafo_arbol,
+    "prim": grafo_arbol,
 }
 
 
@@ -59,6 +68,7 @@ class PantallaCapturaGrafo(QWidget):
         self.setObjectName("pantalla")
         self._clave = "dijkstra"
         self._obligatorios = True
+        self._usa_origen = self._usa_destino = True
         self._en_carga = False
 
         raiz = QVBoxLayout(self)
@@ -175,9 +185,22 @@ class PantallaCapturaGrafo(QWidget):
 
     def configurar(self, clave: str, nombre: str) -> None:
         self._clave = clave
-        self._obligatorios, etq_o, etq_d = EXTREMOS.get(clave, (True, "Origen", "Destino"))
+        usa_o, usa_d, self._obligatorios, etq_o, etq_d, dirigido = CONFIG.get(
+            clave, (True, True, True, "Origen", "Destino", True)
+        )
+        self._usa_origen, self._usa_destino = usa_o, usa_d
+        for widget, visible in (
+            (self._etq_origen, usa_o),
+            (self._origen, usa_o),
+            (self._etq_destino, usa_d),
+            (self._destino, usa_d),
+        ):
+            widget.setVisible(visible)
         self._etq_origen.setText(etq_o)
         self._etq_destino.setText(etq_d)
+        self._dirigido.setEnabled(dirigido)
+        if not dirigido and self._dirigido.isChecked():
+            self._dirigido.setChecked(False)  # une las aristas opuestas (ver GrafoEditable)
         self._titulo.setText(f"Redes y grafos · {nombre} · Captura")
         self._actualizar_combos()
         self._ocultar_error()
@@ -196,8 +219,8 @@ class PantallaCapturaGrafo(QWidget):
         self._ocultar_error()
 
     def leer(self) -> Grafo:
-        origen = self._origen.currentData()
-        destino = self._destino.currentData()
+        origen = self._origen.currentData() if self._usa_origen else None
+        destino = self._destino.currentData() if self._usa_destino else None
         return self._editor.modelo.a_grafo(origen, destino)
 
     def resolver(self) -> None:
@@ -210,9 +233,7 @@ class PantallaCapturaGrafo(QWidget):
         self.resolver_solicitado.emit(grafo)
 
     def cargar_ejemplo(self) -> None:
-        self.establecer_grafo(
-            grafo_floyd() if self._clave == "floyd_warshall" else grafo_dijkstra()
-        )
+        self.establecer_grafo(EJEMPLOS_GRAFO.get(self._clave, grafo_dijkstra)())
 
     def limpiar(self) -> None:
         self._editor.cargar(GrafoEditable(self._dirigido.isChecked()))
@@ -266,11 +287,15 @@ class PantallaCapturaGrafo(QWidget):
         if not grafo.nodos:
             return ["Cree al menos un nodo con la herramienta «Nodo»."]
         if self._obligatorios:
-            if grafo.origen is None:
+            if self._usa_origen and grafo.origen is None:
                 errores.append("Elija el nodo de origen.")
-            if grafo.destino is None:
+            if self._usa_destino and grafo.destino is None:
                 errores.append("Elija el nodo de destino.")
-        elif (grafo.origen is None) != (grafo.destino is None):
+        elif (
+            self._usa_origen
+            and self._usa_destino
+            and (grafo.origen is None) != (grafo.destino is None)
+        ):
             errores.append("Para consultar una ruta elija origen y destino (o ninguno de los dos).")
         return errores
 
@@ -287,7 +312,7 @@ class PantallaCapturaGrafo(QWidget):
             combo.blockSignals(True)
             combo.clear()
             if not self._obligatorios:
-                combo.addItem(NINGUNO, None)
+                combo.addItem("(el primero)" if self._clave == "prim" else NINGUNO, None)
             for v in nodos:
                 combo.addItem(v, v)
             indice = combo.findData(actual) if actual in nodos else -1

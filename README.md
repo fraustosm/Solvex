@@ -17,12 +17,13 @@ análisis, diseño y planeación (arquitectura en tres capas, modelo de pasos y 
 | Esquina Noroeste (con balanceo y degeneración) | Terminado, con pruebas |
 | Captura de datos de transporte (matriz editable, validación, balance en vivo, guardar y abrir) | Terminado, con pruebas |
 | Persistencia en JSON | Terminado, con pruebas |
-| Interfaz: inicio, captura, resolución, reproductor de pasos, visor de transporte | Funcional para Esquina Noroeste, Vogel, Simplex, Dos Fases, Dijkstra y Floyd-Warshall con datos propios |
+| Interfaz: inicio, captura, resolución, reproductor de pasos, visor de transporte | Funcional para Esquina Noroeste, Vogel, Simplex, Dos Fases, Dijkstra, Floyd-Warshall, Kruskal y Prim con datos propios |
 | Vogel (penalizaciones, desempate visible, degeneración, balanceo) | Terminado, con pruebas (ver `docs/CAMBIOS_VOGEL.md`) |
 | Simplex (tabla exacta, pivote resaltado, casos especiales, precios sombra, región factible en 2 variables) | Terminado, con pruebas (ver `docs/CAMBIOS_SIMPLEX.md`) |
 | Dos Fases (Fase I y II, infactibilidad, redundancias, artificiales en la base) | Terminado, con pruebas (ver `docs/CAMBIOS_DOS_FASES.md`) |
 | Camino más corto: Dijkstra y Floyd-Warshall (editor interactivo de grafos, matriz de adyacencia) | Terminado, con pruebas (ver `docs/CAMBIOS_CAMINO_CORTO.md`) |
-| Kruskal, Prim, Flujo máximo | Esqueleto (`NotImplementedError`) |
+| Árbol de expansión mínima: Kruskal y Prim | Terminado, con pruebas (ver `docs/CAMBIOS_ARBOL_EXPANSION.md`) |
+| Flujo máximo | Esqueleto (`NotImplementedError`) |
 | Captura de programación lineal (Simplex) | Terminado, con pruebas |
 | Exportación a PDF | Pendiente |
 

@@ -135,7 +135,7 @@ def test_guardar_y_abrir_un_problema(ventana, monkeypatch, tmp_path):
 def test_metodo_no_implementado_avisa_y_no_navega(ventana, monkeypatch):
     avisos = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a))
-    ventana.abrir_metodo("kruskal")
+    ventana.abrir_metodo("flujo_maximo")
     assert avisos and ventana._pila.currentWidget() is ventana.inicio
 
 
@@ -579,3 +579,75 @@ def test_guardar_y_abrir_un_grafo(ventana, monkeypatch, tmp_path):
     ventana.abrir_metodo("dijkstra")
     cap.abrir()
     assert avisos
+
+
+# ---------------------------------------------------------------------------- árbol de expansión
+def test_kruskal_ejemplo_tabla_de_aristas_componentes_y_peso(ventana):
+    ventana.abrir_metodo("kruskal")
+    cap = ventana.captura_grafo
+    assert "Kruskal" in cap._titulo.text()
+    assert cap._origen.isHidden() and cap._destino.isHidden()  # Kruskal no usa origen ni destino
+    assert not cap._dirigido.isEnabled()
+    cap.cargar_ejemplo()
+    cap.resolver()
+    assert ventana._pila.currentWidget() is ventana.resolucion
+    visor = ventana.resolucion._pila.currentWidget()
+    repro = ventana.resolucion.reproductor
+    repro.ir_a(2)  # A-D y C-E aceptadas
+    tabla = visor._tabla
+    assert [tabla.item(0, c).text() for c in range(4)] == ["1", "A-D", "5", "aceptada"]
+    assert tabla.item(3, 3).text() == "pendiente"
+    assert tabla.item(1, 0).background().color().name().lower() == "#f5b041"  # arista actual
+    assert "Peso acumulado: 10" in visor._resumen.text()
+    assert visor._lienzo._estado_arista[("A", "D")] == "camino"
+    assert visor._lienzo._estado_nodo["A"].startswith("comp")
+    repro.ir_al_final()
+    assert "Peso total = 5 + 5 + 6 + 7 + 7 + 9 = 39" in ventana.resolucion._explicacion.text()
+    estados = [tabla.item(i, 3).text() for i in range(tabla.rowCount())]
+    assert estados.count("aceptada") == 6 and "descartada" in estados
+    visor._lienzo.grab()
+
+
+def test_prim_nodo_inicial_candidatas_y_arbol(ventana):
+    ventana.abrir_metodo("prim")
+    cap = ventana.captura_grafo
+    assert not cap._origen.isHidden() and cap._destino.isHidden()
+    assert cap._etq_origen.text() == "Nodo inicial"
+    cap.cargar_ejemplo()
+    cap._origen.setCurrentIndex(cap._origen.findData("C"))
+    cap.resolver()
+    visor = ventana.resolucion._pila.currentWidget()
+    ventana.resolucion.reproductor.ir_a(1)
+    tabla = visor._tabla
+    assert [tabla.item(i, 0).text() for i in range(tabla.rowCount())] == ["B-C", "C-E"]
+    assert tabla.item(1, 2).text() == "✔"  # C-E (5) es la menor
+    assert visor._lienzo._estado_nodo["C"] == "permanente"
+    assert visor._lienzo._estado_nodo["E"] == "actual"
+    ventana.resolucion.reproductor.ir_al_final()
+    assert "Peso total = " in ventana.resolucion._explicacion.text()
+    assert "= 39" in ventana.resolucion._explicacion.text()
+
+
+def test_arbol_con_grafo_dirigido_se_convierte_a_no_dirigido(ventana):
+    ventana.abrir_metodo("floyd_warshall")
+    ventana.captura_grafo.cargar_ejemplo()  # dirigido
+    ventana.abrir_metodo("kruskal")
+    cap = ventana.captura_grafo
+    assert not cap._dirigido.isChecked() and not cap.editor.modelo.dirigido
+    ventana.abrir_metodo("floyd_warshall")
+    assert cap._dirigido.isEnabled()  # el control se habilita de nuevo en otros métodos
+
+
+def test_arbol_no_conexo_muestra_aviso_y_bosque(ventana):
+    ventana.abrir_metodo("kruskal")
+    cap = ventana.captura_grafo
+    cap.limpiar()
+    for x in (100, 300, 600, 800):
+        cap.editor.agregar_nodo_en(x, 300)
+    cap.editor.modelo.agregar_arista("A", "B", Fraction(1))
+    cap.editor.modelo.agregar_arista("C", "D", Fraction(2))
+    cap.editor.refrescar()
+    cap.resolver()
+    assert "no es conexo" in ventana.resolucion._aviso.text()
+    ventana.resolucion.reproductor.ir_al_final()
+    assert "Bosque" in ventana.resolucion._titulo_paso.text()
