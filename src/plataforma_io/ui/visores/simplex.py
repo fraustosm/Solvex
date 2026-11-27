@@ -50,9 +50,8 @@ class VisorSimplex(Visor):
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         cabecera = self._tabla.horizontalHeader()
-        cabecera.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        cabecera.setStretchLastSection(True)
-        cabecera.setMinimumSectionSize(46)
+        cabecera.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        cabecera.setMinimumSectionSize(58)  # con muchas variables la tabla se desplaza
         self._tabla.verticalHeader().setVisible(False)
         self._resumen = QLabel()
         self._resumen.setWordWrap(True)

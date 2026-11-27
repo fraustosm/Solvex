@@ -89,12 +89,17 @@ class GrafoEditable:
         del self.aristas[indice]
 
     def establecer_dirigido(self, dirigido: bool) -> None:
-        """Cambia la dirección del grafo; al volverlo no dirigido une las aristas opuestas
-        (se conserva la de menor peso)."""
+        """Cambia la dirección del grafo conservando su significado.
+
+        Al volverlo dirigido, cada arista ``A-B`` pasa a ser las dos aristas ``A→B`` y ``B→A`` con
+        el mismo peso; al volverlo no dirigido se unen las aristas opuestas (se conserva la de
+        menor peso).
+        """
         if dirigido == self.dirigido:
             return
         self.dirigido = dirigido
         if dirigido:
+            self.aristas = [par for o, d, w in self.aristas for par in ((o, d, w), (d, o, w))]
             return
         unicas: list[tuple[str, str, Fraction]] = []
         for o, d, w in self.aristas:

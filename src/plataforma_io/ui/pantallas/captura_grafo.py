@@ -70,6 +70,7 @@ class PantallaCapturaGrafo(QWidget):
         self.setObjectName("pantalla")
         self._clave = "dijkstra"
         self._obligatorios = True
+        self._direccion = "libre"
         self._usa_origen = self._usa_destino = True
         self._en_carga = False
 
@@ -192,6 +193,7 @@ class PantallaCapturaGrafo(QWidget):
         )
         self._editor.texto_peso = texto_peso
         self._usa_origen, self._usa_destino = usa_o, usa_d
+        self._direccion = direccion
         for widget, visible in (
             (self._etq_origen, usa_o),
             (self._origen, usa_o),
@@ -216,9 +218,14 @@ class PantallaCapturaGrafo(QWidget):
 
     def establecer_grafo(self, grafo: Grafo) -> None:
         """Carga un grafo en el editor (con su dirección, posiciones, origen y destino)."""
+        modelo = GrafoEditable.desde_grafo(grafo)
+        if self._direccion == "no":  # método solo para no dirigidos: se unen las aristas opuestas
+            modelo.establecer_dirigido(False)
+        elif self._direccion == "si":  # método solo para redes dirigidas
+            modelo.establecer_dirigido(True)
         self._en_carga = True
-        self._dirigido.setChecked(grafo.dirigido)
-        self._editor.cargar(GrafoEditable.desde_grafo(grafo))
+        self._dirigido.setChecked(modelo.dirigido)
+        self._editor.cargar(modelo)
         self._en_carga = False
         self._actualizar_combos(grafo.origen, grafo.destino)
         self._ocultar_error()

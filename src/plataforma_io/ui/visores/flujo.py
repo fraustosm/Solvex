@@ -86,7 +86,13 @@ class PanelFlujo(QWidget):
             marcas[e["origen"]] = "fuente"
         if e["destino"] is not None:
             marcas[e["destino"]] = "sumidero"
-        textos = [f"{formatear(flujos[i])}/{formatear(c)}" for i, (_, _, c) in enumerate(aristas)]
+        denso = len(aristas) > 24  # en redes densas solo se etiquetan las aristas relevantes
+        textos = [
+            ""
+            if denso and flujos[i] == 0 and i not in adelante | atras | corte
+            else f"{formatear(flujos[i])}/{formatear(c)}"
+            for i, (_, _, c) in enumerate(aristas)
+        ]
         self._red.establecer(
             posiciones,
             aristas,
@@ -110,7 +116,22 @@ class PanelFlujo(QWidget):
             )
             for u, v, _, hacia_adelante in e["residual"]
         }
-        self._residual.establecer(posiciones, arcos, True, estado_nodo, estilo_arco, None, marcas)
+        camino_arcos = set(e["aristas_camino"])
+        textos_residual = (
+            [formatear(c) if (u, v) in camino_arcos else "" for u, v, c in arcos]
+            if len(arcos) > 30  # red densa: solo se etiquetan los arcos del camino
+            else None
+        )
+        self._residual.establecer(
+            posiciones,
+            arcos,
+            True,
+            estado_nodo,
+            estilo_arco,
+            None,
+            marcas,
+            textos_arista=textos_residual,
+        )
 
         texto = f"Valor del flujo: {formatear(e['valor_flujo'])}"
         if final:

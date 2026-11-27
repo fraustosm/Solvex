@@ -65,7 +65,7 @@ class PantallaResolucion(QWidget):
 
         panel_pasos = QFrame()
         panel_pasos.setObjectName("panel")
-        panel_pasos.setFixedWidth(280)
+        panel_pasos.setFixedWidth(250)
         lp = QVBoxLayout(panel_pasos)
         etiqueta_pasos = QLabel("Pasos")
         etiqueta_pasos.setProperty("rol", "secundario")
@@ -138,6 +138,8 @@ class PantallaResolucion(QWidget):
         self._lista.blockSignals(True)
         self._lista.clear()
         self._lista.addItems([f"{p.indice}. {p.titulo}" for p in solucion.pasos])
+        for k, paso in enumerate(solucion.pasos):  # el título completo, al pasar el ratón
+            self._lista.item(k).setToolTip(f"{paso.indice}. {paso.titulo}")
         self._lista.blockSignals(False)
         self._reproductor.cargar(len(solucion.pasos))
 

@@ -71,5 +71,5 @@ explica que cada arista no dirigida equivale a dos dirigidas opuestas.
 
 * Con redes de muchos nodos las etiquetas `f/c` pueden solaparse; se pueden reubicar los nodos con
   la herramienta *Mover* antes de resolver.
-* Una arista no dirigida cargada para este método se interpreta como dirigida en el sentido en que
-  se creó; para modelar capacidad en ambos sentidos hay que crear las dos aristas.
+* Una red no dirigida cargada para este método se convierte en dirigida duplicando cada arista
+  `A-B` en `A→B` y `B→A` con la misma capacidad (equivalencia exacta).

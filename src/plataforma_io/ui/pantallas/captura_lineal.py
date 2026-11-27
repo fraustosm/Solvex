@@ -309,6 +309,11 @@ class PantallaCapturaLineal(QWidget):
         t.setColumnCount(n + 2)
         t.setVerticalHeaderLabels(["Objetivo", *(f"R{i}" for i in range(1, m + 1))])
         t.setHorizontalHeaderLabels([*(nombre_x(j) for j in range(n)), "Relación", "Lado derecho"])
+        cabecera = t.horizontalHeader()
+        for j in range(n):
+            cabecera.setSectionResizeMode(j, QHeaderView.ResizeMode.Stretch)
+        for j in (n, n + 1):  # «Relación» y «Lado derecho» no deben cortarse con muchas variables
+            cabecera.setSectionResizeMode(j, QHeaderView.ResizeMode.ResizeToContents)
         gris = QBrush(QColor(COLORES["agotada"]))
         for i in range(m + 1):
             for j in range(n + 2):

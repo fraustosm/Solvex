@@ -72,19 +72,32 @@ class VisorTransporte(Visor):
         pen_c = e.get("penalizaciones_columnas", ())
         seleccion: tuple[str, int] | None = e.get("linea_seleccionada")
 
+        compacto = n > 6  # con muchas columnas el texto largo se corta: se abrevia
+        fuente_tabla = self._tabla.font()
+        fuente_tabla.setPointSizeF(9.5 if compacto else 12)
+        self._tabla.setFont(fuente_tabla)
+
         etiquetas_o = [
             f"O{i + 1}" + ("*" if e["ficticio_origen"] and i == m - 1 else "") for i in range(m)
         ]
         etiquetas_d = [
             f"D{j + 1}" + ("*" if e["ficticio_destino"] and j == n - 1 else "") for j in range(n)
         ]
-        encabezado_f = [*etiquetas_o, "Demanda"] + (["Penalización"] if hay_pen else [])
-        encabezado_c = [*etiquetas_d, "Oferta"] + (["Penalización"] if hay_pen else [])
+        nombre_pen = "Pen." if compacto else "Penalización"
+        encabezado_f = [*etiquetas_o, "Demanda"] + ([nombre_pen] if hay_pen else [])
+        encabezado_c = [*etiquetas_d, "Oferta"] + ([nombre_pen] if hay_pen else [])
         self._tabla.clear()
         self._tabla.setRowCount(m + 1 + int(hay_pen))
         self._tabla.setColumnCount(n + 1 + int(hay_pen))
         self._tabla.setVerticalHeaderLabels(encabezado_f)
         self._tabla.setHorizontalHeaderLabels(encabezado_c)
+        if hay_pen:
+            for cabecera in (
+                self._tabla.horizontalHeaderItem(n + 1),
+                self._tabla.verticalHeaderItem(m + 1),
+            ):
+                if cabecera is not None:
+                    cabecera.setToolTip("Penalización: segundo costo menor − costo menor")
 
         for i in range(m):
             for j in range(n):
@@ -105,28 +118,30 @@ class VisorTransporte(Visor):
                     fondo, color = COLORES["agotada"], COLORES["descartado"]
                 else:
                     fondo, color = None, None
-                texto = (
-                    f"{formatear(asignada)}\n(costo {costo})"
-                    if asignada is not None
-                    else f"costo {costo}"
+                if compacto:
+                    texto = f"{formatear(asignada)} [{costo}]" if asignada is not None else costo
+                else:
+                    texto = (
+                        f"{formatear(asignada)}\n(costo {costo})"
+                        if asignada is not None
+                        else f"costo {costo}"
+                    )
+                celda = _item(texto, fondo=fondo, color=color, negrita=asignada is not None)
+                celda.setToolTip(
+                    f"Costo {costo}"
+                    + (f" · asignado {formatear(asignada)}" if asignada is not None else "")
                 )
-                self._tabla.setItem(
-                    i, j, _item(texto, fondo=fondo, color=color, negrita=asignada is not None)
-                )
+                self._tabla.setItem(i, j, celda)
         for i in range(m):
             restante, total = e["oferta_restante"][i], e["oferta"][i]
             self._tabla.setItem(
                 i,
                 n,
-                _item(f"{formatear(restante)} de {formatear(total)}", fondo=COLORES["agotada"]),
+                self._resto(restante, total, compacto),
             )
         for j in range(n):
             restante, total = e["demanda_restante"][j], e["demanda"][j]
-            self._tabla.setItem(
-                m,
-                j,
-                _item(f"{formatear(restante)} de {formatear(total)}", fondo=COLORES["agotada"]),
-            )
+            self._tabla.setItem(m, j, self._resto(restante, total, compacto))
         self._tabla.setItem(m, n, _item("", fondo=COLORES["agotada"]))
         if hay_pen:
             for i in range(m):
@@ -140,6 +155,18 @@ class VisorTransporte(Visor):
             self._tabla.setItem(m, n + 1, _item("", fondo=COLORES["agotada"]))
             self._tabla.setItem(m + 1, n, _item("", fondo=COLORES["agotada"]))
             self._tabla.setItem(m + 1, n + 1, _item("", fondo=COLORES["agotada"]))
+
+    @staticmethod
+    def _resto(restante: Fraction, total: Fraction, compacto: bool) -> QTableWidgetItem:
+        """Oferta o demanda restante respecto del total (``7 de 10``; ``7/10`` si es compacto)."""
+        texto = (
+            f"{formatear(restante)}/{formatear(total)}"
+            if compacto
+            else (f"{formatear(restante)} de {formatear(total)}")
+        )
+        item = _item(texto, fondo=COLORES["agotada"])
+        item.setToolTip(f"Restante {formatear(restante)} de {formatear(total)}")
+        return item
 
     @staticmethod
     def _celda_penalizacion(valor: Fraction | None, elegida: bool) -> QTableWidgetItem:

@@ -53,6 +53,7 @@ class VisorGrafo(Visor):
         self._tabla = QTableWidget()
         self._tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tabla.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self._tabla.setMinimumWidth(260)
         self._resumen = QLabel()
         self._resumen.setWordWrap(True)
         self._resumen.setProperty("rol", "subtitulo")
@@ -104,7 +105,10 @@ class VisorGrafo(Visor):
         estado_arista: dict[tuple[str, str], str] = {}
         if etiquetas is not None and previos is not None:
             for v in nodos:
-                notas[v] = f"d = {distancia(etiquetas[v])}"
+                if (
+                    etiquetas[v] is not None
+                ):  # sin etiqueta (∞) no se escribe nada: ya está en la tabla
+                    notas[v] = f"d = {distancia(etiquetas[v])}"
                 if v in permanentes:
                     estado_nodo[v] = "permanente"
                 elif etiquetas[v] is not None:

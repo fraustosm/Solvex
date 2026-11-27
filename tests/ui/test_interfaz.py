@@ -717,3 +717,19 @@ def test_el_visor_vuelve_a_la_vista_general_tras_un_flujo(ventana):
 def test_inicio_ya_no_muestra_metodos_proximamente(ventana):
     textos = [b.text() for b in ventana.inicio.findChildren(QPushButton)]
     assert len(textos) == 9 and not any("próximamente" in t for t in textos)
+
+
+def test_abrir_un_grafo_se_ajusta_a_la_direccion_que_exige_el_metodo(ventana):
+    """Un archivo no dirigido en «Flujo máximo» (o dirigido en Kruskal) no atasca la pantalla."""
+    from plataforma_io.motor.ejemplos import grafo_dijkstra, grafo_floyd
+
+    ventana.abrir_metodo("flujo_maximo")
+    cap = ventana.captura_grafo
+    cap.establecer_grafo(grafo_dijkstra())  # no dirigido
+    assert cap.editor.modelo.dirigido and cap._dirigido.isChecked()
+    ventana.abrir_metodo("kruskal")
+    cap.establecer_grafo(grafo_floyd())  # dirigido
+    assert not cap.editor.modelo.dirigido and not cap._dirigido.isChecked()
+    ventana.abrir_metodo("dijkstra")  # dirección libre: se respeta la del grafo
+    cap.establecer_grafo(grafo_floyd())
+    assert cap.editor.modelo.dirigido

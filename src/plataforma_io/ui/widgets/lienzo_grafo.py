@@ -105,7 +105,10 @@ class LienzoGrafo(QWidget):
         return ((punto.x() - ox) / escala, (punto.y() - oy) / escala)
 
     def _radio(self) -> float:
-        return RADIO if len(self._nodos) <= 15 else RADIO * 0.8
+        """Radio de los nodos: 20 px en la escala completa y proporcional si el lienzo se reduce."""
+        base = RADIO if len(self._nodos) <= 15 else RADIO * 0.85
+        escala = self._escala()[0]
+        return max(10.0, min(base, 26.0 * escala))
 
     def nodo_en(self, punto: QPointF) -> str | None:
         radio = self._radio() + 4
@@ -200,6 +203,8 @@ class LienzoGrafo(QWidget):
             pintor.drawPolygon(_punta_flecha(a, b))
         centro = QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2)
         texto = self._textos_arista[indice] if self._textos_arista else formatear(peso)
+        if not texto:  # etiqueta omitida a propósito (redes densas)
+            return
         ancho = 9.0 * len(texto) + 10
         caja = QRectF(centro.x() - ancho / 2, centro.y() - 10, ancho, 20)
         pintor.setPen(QPen(QColor(COLORES["borde"]), 1))
@@ -219,13 +224,13 @@ class LienzoGrafo(QWidget):
         pintor.setPen(QPen(QColor(COLORES["texto"])))
         negrita = QFont(self.font())
         negrita.setBold(True)
-        negrita.setPointSizeF(10)
+        negrita.setPointSizeF(10 if r >= 16 else 8)
         pintor.setFont(negrita)
         pintor.drawText(
             QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), Qt.AlignmentFlag.AlignCenter, nombre
         )
         pequena = QFont(self.font())
-        pequena.setPointSizeF(9)
+        pequena.setPointSizeF(9 if r >= 16 else 8)
         pintor.setFont(pequena)
         if nombre in self._notas:
             pintor.drawText(

@@ -65,8 +65,10 @@ def test_pasar_de_dirigido_a_no_dirigido_une_las_opuestas_con_el_menor_peso():
     g.agregar_arista("B", "A", Fraction(3))
     g.establecer_dirigido(False)
     assert g.aristas == [("A", "B", 3)]
-    g.establecer_dirigido(True)
-    assert g.dirigido and g.aristas == [("A", "B", 3)]
+    g.establecer_dirigido(True)  # una arista no dirigida equivale a dos dirigidas opuestas
+    assert g.dirigido and g.aristas == [("A", "B", 3), ("B", "A", 3)]
+    g.establecer_dirigido(False)
+    assert g.aristas == [("A", "B", 3)]  # y al volver se unen de nuevo
 
 
 def test_a_grafo_y_desde_grafo_conservan_todo():
